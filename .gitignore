@@ -84,3 +84,5 @@ Thumbs.db
 .cache/
 .temp/
 temp/
+# Claude Code local config
+.claude/
