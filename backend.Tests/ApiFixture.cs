@@ -26,6 +26,9 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("Database:Schema", TestSchema);
+        // Las pruebas hacen cientos de peticiones seguidas desde la misma "IP".
+        builder.UseSetting("Limites:PeticionesPorMinuto", "100000");
+        builder.UseSetting("Limites:EscriturasPorMinuto", "100000");
 
         // Varias pruebas provocan errores a propósito; sin esto la salida se
         // llena de trazas esperadas. Cada fallo de prueba ya muestra el cuerpo

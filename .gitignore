@@ -9,6 +9,7 @@ obj/
 .DS_Store
 appsettings.*.json
 !appsettings.json
+!appsettings.Development.json
 
 # Visual Studio
 .VisualStudio/

@@ -9,6 +9,10 @@ RUN dotnet publish -c Release -o /app --no-restore
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
 COPY --from=build /app .
-# Escucha en PORT si la plataforma lo define; si no, en el 80.
+# El contenedor solo recibe tráfico del proxy de Vercel: se confía en X-Forwarded-*.
+ENV Proxy__Confiar=true
+# Sin privilegios de root (usuario "app" de la imagen oficial).
+USER app
+# Escucha en PORT si la plataforma lo define; si no, en el 8080.
 # La contraseña de la base llega en ejecución por Supabase__DbPassword.
-CMD ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-80} exec dotnet Hospital_Database.dll"]
+CMD ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-8080} exec dotnet Hospital_Database.dll"]

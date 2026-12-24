@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@supabase/auth-js": "^2.121.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },

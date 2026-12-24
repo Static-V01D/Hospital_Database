@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon, { Logo } from './icons.jsx'
-import { isDemo, onModeChange } from './api.js'
+import { DEMO } from './api.js'
 import Dashboard from './pages/Dashboard.jsx'
 import Appointments from './pages/Appointments.jsx'
 import Patients from './pages/Patients.jsx'
@@ -39,15 +39,8 @@ function useRoute() {
   return route
 }
 
-function useDemo() {
-  const [demo, setDemo] = useState(isDemo)
-  useEffect(() => onModeChange(setDemo), [])
-  return demo
-}
-
 export default function App() {
   const route = useRoute()
-  const demo = useDemo()
   const [menuOpen, setMenuOpen] = useState(false)
   const sidebarRef = useRef(null)
   const menuBtnRef = useRef(null)
@@ -106,10 +99,12 @@ export default function App() {
           </div>
         ))}
         <div className="sidebar-foot">
-          <div className="status-pill" title={demo ? 'El servidor no responde; se muestran datos de ejemplo.' : 'Conectado a la API'}>
-            <span className={`status-dot${demo ? ' demo' : ''}`} />
-            {demo ? 'Modo demostración' : 'Sistema en línea'}
-          </div>
+          {DEMO && (
+            <div className="status-pill" title="Se muestran datos de ejemplo.">
+              <span className="status-dot demo" />
+              Modo demostración
+            </div>
+          )}
         </div>
       </aside>
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
@@ -145,13 +140,10 @@ export default function App() {
         </header>
 
         <main className="content">
-          {demo && (
+          {DEMO && (
             <div className="banner" role="note">
               <Icon name="info" size={18} />
-              <span>
-                No hay conexión con la API — se muestran <strong>datos de demostración</strong> y los cambios no se guardarán.
-                Inicie el backend con <code>dotnet run</code> en <code>backend/</code> y recargue la página.
-              </span>
+              <span>Se muestran <strong>datos de demostración</strong>. Los cambios no se guardan.</span>
             </div>
           )}
           <Page key={route.page} query={route.query} navigate={navigate} />

@@ -15,6 +15,19 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 🔹 Límites y servidor: cuerpo acotado y sin la cabecera "Server"
+builder.Services.Configure<LimitesOptions>(builder.Configuration.GetSection(LimitesOptions.Seccion));
+builder.WebHost.ConfigureKestrel((contexto, kestrel) =>
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize =
+        (contexto.Configuration.GetSection(LimitesOptions.Seccion).Get<LimitesOptions>() ?? new()).CuerpoMaximoBytes;
+});
+builder.Services.AddLimites();
+builder.Services.AddProxyDeConfianza();
+builder.Services.AddHttpsRedirection(options => options.HttpsPort = 443);
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+
 // ============================================
 // CONFIGURACIÓN DE SERVICIOS (DEPENDENCY INJECTION)
 // ============================================
@@ -58,19 +71,14 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString)
 );
 
-// 🔹 Configurar CORS (permite que React se conecte al backend)
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowReactApp",
-        policy =>
-        {
-            policy
-                .WithOrigins("http://localhost:5173") // URL de React (Vite)
-                .AllowAnyHeader()
-                .AllowAnyMethod()
-                .WithExposedHeaders(PaginacionExtensions.CabeceraTotal); // total de la paginación
-        });
-});
+// 🔹 CORS: solo los orígenes de Cors:Origenes. En producción la lista está vacía
+//    porque el frontend y el API comparten dominio.
+var origenes = builder.Configuration.GetSection("Cors:Origenes").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(origenes)
+    .WithMethods("GET", "POST", "PUT", "DELETE")
+    .WithHeaders("Content-Type", "Authorization")
+    .WithExposedHeaders(PaginacionExtensions.CabeceraTotal))); // total de la paginación
 
 // ============================================
 // CREAR LA APP
@@ -82,23 +90,32 @@ var app = builder.Build();
 // CONFIGURACIÓN DEL PIPELINE HTTP
 // ============================================
 
-// 🔹 Manejo global de errores (va primero para cubrir todo el pipeline)
-app.UseExceptionHandler();
+// 🔹 IP y protocolo reales cuando hay un proxy de confianza delante
+if (app.Configuration.GetValue<bool>("Proxy:Confiar"))
+    app.UseForwardedHeaders();
 
-// 🔹 Swagger solo en desarrollo (recomendado)
+app.UseCabecerasDeSeguridad();
+
+// 🔹 Manejo global de errores (cubre todo lo que viene después)
+app.UseExceptionHandler();
+app.UseStatusCodePages(contexto =>
+    RespuestasDeError.Escribir(contexto.HttpContext, contexto.HttpContext.Response.StatusCode));
+
+// 🔹 Swagger solo en desarrollo; HTTPS obligatorio fuera de él
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
-// 🔹 Redirección HTTPS
-app.UseHttpsRedirection();
-
-// 🔹 Habilitar CORS
-app.UseCors("AllowReactApp");
-
-// 🔹 Habilitar autorización (aunque aún no implementamos auth)
+app.UseRouting();
+app.UseCors();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 // 🔹 Mapear controllers (activar endpoints)

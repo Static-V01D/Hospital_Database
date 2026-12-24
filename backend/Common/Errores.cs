@@ -96,6 +96,8 @@ namespace HospitalAPI.Common
                 _ => ErrorInterno(),
             },
 
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                RespuestasDeError.ParaEstado(StatusCodes.Status413PayloadTooLarge),
             BadHttpRequestException => Problema(400, RespuestasDeError.TituloDatosInvalidos, "La petición no se pudo leer."),
             _ => ErrorInterno(),
         };
@@ -118,6 +120,29 @@ namespace HospitalAPI.Common
     {
         public const string TituloDatosInvalidos = "Datos no válidos";
         private const string MensajeGenerico = "Valor no válido o con formato incorrecto.";
+
+        /// <summary>Error sin cuerpo propio (sesión, permisos, ruta, límites) en el formato común.</summary>
+        public static ProblemDetails ParaEstado(int estado)
+        {
+            var (titulo, detalle) = estado switch
+            {
+                401 => ("Sesión requerida", "Inicie sesión para continuar."),
+                403 => ("Sin permiso", "Su cuenta no tiene permiso para esta acción."),
+                404 => ("No encontrado", "La dirección solicitada no existe."),
+                405 => ("Método no permitido", "Esta dirección no admite la operación solicitada."),
+                413 => ("Petición demasiado grande", "Los datos enviados superan el tamaño permitido."),
+                415 => ("Formato no admitido", "Los datos deben enviarse como JSON."),
+                429 => ("Demasiadas peticiones", "Ha hecho demasiadas peticiones. Espere un minuto e inténtelo de nuevo."),
+                _ => ("Petición rechazada", "No se pudo procesar la petición."),
+            };
+            return new() { Status = estado, Title = titulo, Detail = detalle };
+        }
+
+        public static Task Escribir(HttpContext http, int estado, CancellationToken cancelacion = default)
+        {
+            http.Response.StatusCode = estado;
+            return http.Response.WriteAsJsonAsync(ParaEstado(estado), options: null, contentType: "application/problem+json", cancelacion);
+        }
 
         public static IActionResult ModeloInvalido(ActionContext context)
         {
