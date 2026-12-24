@@ -1,0 +1,23 @@
+# Avisos y pull requests de actualización. CI prueba cada uno antes de aceptarlo.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    groups:
+      menores: { update-types: [minor, patch] }
+  - package-ecosystem: nuget
+    directories: [/backend, /backend.Tests, /tools/Mantenimiento]
+    schedule: { interval: weekly }
+    groups:
+      menores: { update-types: [minor, patch] }
+    # EF Core, Npgsql y JwtBearer deben ir a la par de la versión de .NET.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

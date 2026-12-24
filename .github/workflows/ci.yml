@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # Postgres desechable solo para esta ejecución. Las pruebas crean ahí el
-    # esquema "test" desde database/migrations/001_esquema_inicial.sql; no se usa Supabase ni
+    # esquema "test" desde database/migrations; no se usa Supabase ni
     # ningún secreto.
     services:
       postgres:

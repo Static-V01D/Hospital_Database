@@ -1,12 +1,10 @@
 # Plan de reestructuración, hardening y autenticación — NOVAMED
 
-Estado: fases 0 (2026-11-15) y 1 (2026-12-24) terminadas; fases 2 a 4 pendientes. Punto de partida: [SUPABASE_AAR.md](SUPABASE_AAR.md).
+Estado: el código de las cinco fases está terminado (2026-12-24). Los pasos que solo puede hacer el dueño del proyecto están en [OPERACION.md](OPERACION.md). Punto de partida: [SUPABASE_AAR.md](SUPABASE_AAR.md).
 
 ## Objetivo
 
 Que NOVAMED sea más eficaz (respuestas rápidas, errores claros, código mantenible) y más segura (entrada validada, mínimo privilegio, sin fugas de información), y cerrar con un sistema de inicio de sesión y permisos por rol.
-
-**Advertencia de orden:** el inicio de sesión va al final, como se pidió. Hasta que la fase 4 esté terminada, el API no debe publicarse en internet ni recibir datos reales de pacientes: hoy cualquiera que lo alcance puede leer y modificar todo.
 
 ## Resumen de fases
 
@@ -14,9 +12,9 @@ Que NOVAMED sea más eficaz (respuestas rápidas, errores claros, código manten
 |---|---|---|---|---|
 | 0. Red de seguridad | Pruebas automatizadas y CI para poder cambiar sin romper | Pequeño | — | Hecha |
 | 1. Reestructuración del backend | Validación, errores claros, capas, paginación | Grande | 0 | Hecha |
-| 2. Hardening del API y del frontend | Cabeceras, HTTPS, límites, sin fugas, sin modo demo en producción | Mediano | 1 | Pendiente |
-| 3. Hardening de la base de datos | Mínimo privilegio, restricciones, auditoría, migraciones | Mediano | 1 | Pendiente |
-| 4. Inicio de sesión y permisos | Autenticación, roles, sesión en el frontend | Grande | 1, 2, 3 | Pendiente |
+| 2. Hardening del API y del frontend | Cabeceras, HTTPS, límites, sin fugas, sin modo demo en producción | Mediano | 1 | Hecha |
+| 3. Hardening de la base de datos | Mínimo privilegio, restricciones, auditoría, migraciones | Mediano | 1 | Hecha |
+| 4. Inicio de sesión y permisos | Autenticación, roles, sesión en el frontend | Grande | 1, 2, 3 | Hecha |
 
 Cada fase termina con las pruebas en verde y un commit propio. Las fases 2 y 3 son independientes entre sí y pueden hacerse en cualquier orden.
 
@@ -59,7 +57,11 @@ El problema de fondo: los controladores reciben y devuelven las entidades de EF,
 
 Hecho cuando: ninguna operación inválida devuelve 500, el panel carga con una sola petición de resumen y las pruebas cubren cada regla.
 
-## Fase 2 — Hardening del API y del frontend
+## Fase 2 — Hardening del API y del frontend (hecha)
+
+Diferencias con lo planeado: el límite de peticiones se cuenta por instancia del contenedor, así que con varias instancias el tope real es mayor. El tope de `tamano` es 200, pero sin paginar se sigue devolviendo la lista completa, que es lo que usan las páginas.
+
+Lo que sigue es el plan original de la fase.
 
 1. **Transporte:** HTTPS obligatorio y HSTS fuera de desarrollo; quitar el aviso actual de `UseHttpsRedirection` definiendo el puerto.
 2. **Cabeceras de seguridad** (hoy no hay ninguna): `X-Content-Type-Options`, `X-Frame-Options` / `frame-ancestors`, `Referrer-Policy`, y una Content-Security-Policy para el frontend. La fuente de Google Fonts se sirve localmente para que la CSP no dependa de terceros.
@@ -73,7 +75,15 @@ Hecho cuando: ninguna operación inválida devuelve 500, el panel carga con una 
 
 Hecho cuando: un escaneo de cabeceras (por ejemplo securityheaders.com sobre el entorno desplegado) no marca faltantes y las pruebas cubren el límite de peticiones y la ausencia de trazas.
 
-## Fase 3 — Hardening de la base de datos
+## Fase 3 — Hardening de la base de datos (hecha)
+
+Migraciones 002 a 005 aplicadas en producción el 2026-12-24. Diferencias con lo planeado:
+
+- **Horario de la clínica:** se asumió de 06:00 a 22:00; las citas existentes van de 08:00 a 15:30.
+- **Respaldos:** `tools/Mantenimiento` en vez de `pg_dump`, que no está instalado; cada copia se restaura en un esquema temporal para comprobarla. Falta programarla.
+- **Pendiente del dueño:** activar la contraseña de `hospital_api` y rotar la de `postgres`. Hasta entonces el API de producción entra como `postgres`.
+
+Lo que sigue es el plan original de la fase.
 
 1. **Rol de mínimo privilegio.** El backend entra hoy como `postgres`, que puede hacer cualquier cosa. Crear un rol `hospital_api` con permisos solo de lectura y escritura sobre las cinco tablas, sin poder alterar el esquema, y políticas RLS que le den acceso solo a él. La contraseña del rol la define el dueño del proyecto, no queda en el repositorio.
 2. **Quitar permisos a `anon` y `authenticated`** sobre las tablas, además del RLS: dos barreras en vez de una.
@@ -88,7 +98,16 @@ Hecho cuando: un escaneo de cabeceras (por ejemplo securityheaders.com sobre el 
 
 Hecho cuando: el backend funciona con `hospital_api`, un intento de `DROP TABLE` desde ese rol falla, y la doble reserva se rechaza aunque se llame al API sin pasar por el frontend.
 
-## Fase 4 — Inicio de sesión y permisos
+## Fase 4 — Inicio de sesión y permisos (hecha)
+
+Se usó Supabase Auth con los tres roles propuestos. Diferencias con lo planeado:
+
+- **El rol vive en la tabla `usuario`**, no en `app_metadata`: así un cambio surte efecto de inmediato y no cuando se renueva el token. El enlace con la ficha del médico también está ahí (`usuario.id_doctor`).
+- **Invitaciones por enlace, sin correo:** el administrador copia el enlace y lo entrega. No hace falta configurar un servidor de correo.
+- **Recepción no ve diagnósticos.** El plan no lo decía de forma explícita.
+- La sesión se guarda en `sessionStorage`: se cierra con la pestaña y tras 15 minutos sin uso.
+
+Lo que sigue es el plan original de la fase.
 
 ### Enfoque recomendado: Supabase Auth + validación del token en el API
 
@@ -135,7 +154,9 @@ Hecho cuando: ningún endpoint de datos responde sin sesión, cada rol solo pued
 
 ---
 
-## Decisiones que necesito de ti
+## Decisiones
+
+Las 1, 2 y 4 quedaron resueltas como se describe arriba (Vercel). La 3 sigue abierta.
 
 1. **Enfoque de autenticación:** Supabase Auth (recomendado) o ASP.NET Core Identity.
 2. **Roles:** si los tres propuestos y sus permisos reflejan cómo trabaja la clínica.
