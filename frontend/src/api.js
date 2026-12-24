@@ -1,5 +1,7 @@
 // API client. Talks to the ASP.NET backend through the Vite proxy (/api -> :5198).
 
+import { accessToken, signOut } from './auth.js'
+
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
 export const RESOURCES = {
@@ -8,6 +10,7 @@ export const RESOURCES = {
   especialidades: { path: 'Especialidades', id: 'idEspecialidad' },
   citas: { path: 'Citas', id: 'idCita' },
   consultas: { path: 'Consultas', id: 'idConsulta' },
+  usuarios: { path: 'Usuarios', id: 'idUsuario' },
 }
 
 // Explicit and development-only: a production build always talks to the real API, and when
@@ -28,15 +31,20 @@ function apiError(status, text, fallback) {
 async function send(path, method = 'GET', body) {
   let res
   try {
+    const token = await accessToken()
     res = await fetch(`${BASE}/${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(body && { 'Content-Type': 'application/json' }),
+      },
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
     throw new Error('No se pudo conectar con el servidor. Inténtelo de nuevo.')
   }
   if (!res.ok) {
+    if (res.status === 401) signOut('Su sesión terminó. Inicie sesión de nuevo.')
     const text = await res.text().catch(() => '')
     throw apiError(res.status, text, res.status >= 500 ? `Error del servidor (${res.status})` : `Error ${res.status}`)
   }
@@ -53,6 +61,10 @@ export const api = {
   create: (key, body) => request(key, 'POST', null, body),
   update: (key, id, body) => request(key, 'PUT', id, body),
   remove: (key, id) => request(key, 'DELETE', id),
+  // { nombre, rol, estado }: rol is null until the account can work.
+  me: () => send('Yo'),
+  // One-time link so the person can create a new password.
+  userLink: (id) => send(`Usuarios/${id}/enlace`, 'POST'),
   // Everything the dashboard shows, computed by the server in one request.
   panel: async (hoy) => {
     if (DEMO) return (await import('./demo.js')).demoPanel(hoy)

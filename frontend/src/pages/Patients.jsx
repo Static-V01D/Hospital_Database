@@ -42,8 +42,8 @@ const ageLabel = (iso) => {
   return a < 1 ? 'Menor de 1 año' : plural(a, 'año', 'años')
 }
 
-function citaStatus(cita, consulta, today) {
-  if (consulta) return { label: 'Atendida', tone: 'green' }
+function citaStatus(cita, today) {
+  if (cita.atendida) return { label: 'Atendida', tone: 'green' }
   const d = dateOnly(cita.fecha)
   if (d < today) return { label: 'Sin registrar', tone: 'amber' }
   if (d === today) return { label: 'Hoy', tone: 'blue' }
@@ -105,12 +105,12 @@ export default function Patients({ query, navigate }) {
     for (const s of Object.values(out)) {
       s.citas.sort((a, b) => citaKey(b).localeCompare(citaKey(a)))
       for (const c of s.citas) {
-        if (consultaByCita[c.idCita]) s.atendidas++
+        if (c.atendida) s.atendidas++
         else if (dateOnly(c.fecha) >= today) s.proxima = c // recorrido descendente → queda la más cercana
       }
     }
     return out
-  }, [data.pacientes, data.citas, consultaByCita, today])
+  }, [data.pacientes, data.citas, today])
 
   const pacientes = useMemo(
     () => [...(data.pacientes ?? [])].sort((a, b) => fullName(a).localeCompare(fullName(b), 'es', { sensitivity: 'base' })),
@@ -325,7 +325,7 @@ export default function Patients({ query, navigate }) {
       icon="users"
       title="Aún no hay pacientes registrados"
       text="Registre al primer paciente para comenzar a agendar citas y llevar su historial clínico."
-      action={<Button variant="primary" icon="plus" onClick={openCreate}>Registrar paciente</Button>}
+      action={<Button can="pacientes" variant="primary" icon="plus" onClick={openCreate}>Registrar paciente</Button>}
     />
   )
 
@@ -340,7 +340,7 @@ export default function Patients({ query, navigate }) {
       <PageHeader
         title="Pacientes"
         subtitle="Directorio de pacientes y su historial de citas."
-        actions={<Button variant="primary" icon="plus" onClick={openCreate}>Registrar paciente</Button>}
+        actions={<Button can="pacientes" variant="primary" icon="plus" onClick={openCreate}>Registrar paciente</Button>}
       />
 
       <Card>
@@ -370,9 +370,9 @@ export default function Patients({ query, navigate }) {
                 onRowClick={(p) => openDetail(p)}
                 actions={(p) => (
                   <>
-                    <IconButton icon="calendar" label="Agendar cita" onClick={() => schedule(p)} />
-                    <IconButton icon="edit" label="Editar paciente" onClick={() => openEdit(p)} />
-                    <IconButton icon="trash" label="Eliminar paciente" danger onClick={() => setDeletingId(p.idPaciente)} />
+                    <IconButton can="citas" icon="calendar" label="Agendar cita" onClick={() => schedule(p)} />
+                    <IconButton can="pacientes" icon="edit" label="Editar paciente" onClick={() => openEdit(p)} />
+                    <IconButton can="pacientes" icon="trash" label="Eliminar paciente" danger onClick={() => setDeletingId(p.idPaciente)} />
                   </>
                 )}
                 footer={<span>Seleccione un paciente para ver su ficha e historial de citas.</span>}
@@ -391,6 +391,7 @@ export default function Patients({ query, navigate }) {
         footer={detail && (
           <>
             <Button
+              can="pacientes"
               variant="ghost"
               icon="trash"
               style={{ color: 'var(--red)', marginRight: 'auto' }}
@@ -401,8 +402,8 @@ export default function Patients({ query, navigate }) {
             >
               Eliminar
             </Button>
-            <Button icon="edit" onClick={() => openEdit(detail)}>Editar</Button>
-            <Button variant="primary" icon="calendar" onClick={() => schedule(detail)}>Agendar cita</Button>
+            <Button can="pacientes" icon="edit" onClick={() => openEdit(detail)}>Editar</Button>
+            <Button can="citas" variant="primary" icon="calendar" onClick={() => schedule(detail)}>Agendar cita</Button>
           </>
         )}
       >
@@ -447,7 +448,7 @@ export default function Patients({ query, navigate }) {
                   <div className="list">
                     {detailStats.citas.map((c) => {
                       const consulta = consultaByCita[c.idCita]
-                      const st = citaStatus(c, consulta, today)
+                      const st = citaStatus(c, today)
                       const doctor = doctorById[c.idDoctor]
                       const year = dateOnly(c.fecha).slice(0, 4)
                       const sub = [
@@ -493,6 +494,7 @@ export default function Patients({ query, navigate }) {
       {/* Registrar o editar paciente — sin restricciones nativas (required, type="email", min/max): el navegador bloquearía
           el envío con su propio aviso y validate() no mostraría los mensajes en español junto a cada campo. */}
       <FormModal
+        can="pacientes"
         open={creating || editing}
         onClose={closeForm}
         title={editing ? 'Editar paciente' : 'Registrar paciente'}

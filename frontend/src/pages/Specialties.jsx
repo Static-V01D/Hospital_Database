@@ -152,7 +152,7 @@ export default function Specialties({ query, navigate }) {
           icon="layers"
           title="Aún no hay especialidades"
           text="Cree la primera área clínica para poder asignar médicos y organizar las citas por especialidad."
-          action={<Button variant="primary" icon="plus" onClick={openCreate}>Nueva especialidad</Button>}
+          action={<Button can="especialidades" variant="primary" icon="plus" onClick={openCreate}>Nueva especialidad</Button>}
         />
       </Card>
     )
@@ -190,7 +190,7 @@ export default function Specialties({ query, navigate }) {
       <PageHeader
         title="Especialidades"
         subtitle="Áreas clínicas y médicos asignados."
-        actions={<Button variant="primary" icon="plus" onClick={openCreate}>Nueva especialidad</Button>}
+        actions={<Button can="especialidades" variant="primary" icon="plus" onClick={openCreate}>Nueva especialidad</Button>}
       />
 
       <div className="stack" style={{ gap: 16 }}>
@@ -214,6 +214,7 @@ export default function Specialties({ query, navigate }) {
       </div>
 
       <FormModal
+        can="especialidades"
         open={!!form}
         onClose={closeForm}
         title={form?.item ? 'Editar especialidad' : 'Nueva especialidad'}
@@ -280,11 +281,12 @@ function SpecialtyCard({ spec, onDoctors, onAddDoctor, onEdit, onDelete, onBlock
           {!spec.citas.hoy && !spec.citas.programadas && <Badge>Sin citas próximas</Badge>}
         </div>
         <div className="row" style={{ gap: 2 }}>
-          <IconButton icon="edit" label={`Editar ${spec.nombre}`} onClick={onEdit} />
+          <IconButton can="especialidades" icon="edit" label={`Editar ${spec.nombre}`} onClick={onEdit} />
           {blocked ? (
             // aria-disabled (no `disabled`): sigue siendo enfocable y anuncia el motivo; al pulsarlo se explica con un aviso.
             <>
               <IconButton
+                can="especialidades"
                 icon="trash"
                 label={`Eliminar ${spec.nombre}`}
                 title="Reasigne o elimine los médicos primero"
@@ -298,7 +300,7 @@ function SpecialtyCard({ spec, onDoctors, onAddDoctor, onEdit, onDelete, onBlock
               </span>
             </>
           ) : (
-            <IconButton icon="trash" label={`Eliminar ${spec.nombre}`} danger onClick={onDelete} />
+            <IconButton can="especialidades" icon="trash" label={`Eliminar ${spec.nombre}`} danger onClick={onDelete} />
           )}
         </div>
       </footer>

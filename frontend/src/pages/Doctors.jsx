@@ -169,8 +169,8 @@ function DoctorCard({ doctor, specialty, stats, patient, now, onViewCitas, onEdi
           Ver citas <Icon name="arrowRight" size={14} />
         </button>
         <div className="row" style={{ gap: 2 }}>
-          <IconButton icon="edit" label={`Editar a ${name}`} onClick={onEdit} />
-          <IconButton icon="trash" label={`Eliminar a ${name}`} danger onClick={onDelete} />
+          <IconButton can="doctores" icon="edit" label={`Editar a ${name}`} onClick={onEdit} />
+          <IconButton can="doctores" icon="trash" label={`Eliminar a ${name}`} danger onClick={onDelete} />
         </div>
       </div>
     </article>
@@ -356,7 +356,7 @@ export default function Doctors({ query, navigate }) {
           icon="stethoscope"
           title="Aún no hay médicos registrados"
           text="Añada al primer médico para asignarle una especialidad y empezar a programar sus citas."
-          action={<Button variant="primary" icon="plus" onClick={() => openCreate()}>Añadir médico</Button>}
+          action={<Button can="doctores" variant="primary" icon="plus" onClick={() => openCreate()}>Añadir médico</Button>}
         />
       </div>
     )
@@ -378,7 +378,7 @@ export default function Doctors({ query, navigate }) {
             action={
               <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <Button onClick={() => setSpec('all')}>Ver todos</Button>
-                <Button variant="primary" icon="plus" onClick={() => openCreate(activeSpec)}>Añadir médico</Button>
+                <Button can="doctores" variant="primary" icon="plus" onClick={() => openCreate(activeSpec)}>Añadir médico</Button>
               </div>
             }
           />
@@ -424,7 +424,7 @@ export default function Doctors({ query, navigate }) {
       <PageHeader
         title="Cuerpo médico"
         subtitle="Médicos, especialidades y carga de citas."
-        actions={<Button variant="primary" icon="plus" onClick={() => openCreate()}>Añadir médico</Button>}
+        actions={<Button can="doctores" variant="primary" icon="plus" onClick={() => openCreate()}>Añadir médico</Button>}
       />
 
       <div className="stack" style={{ gap: 16 }}>
@@ -465,6 +465,7 @@ export default function Doctors({ query, navigate }) {
       </div>
 
       <FormModal
+        can="doctores"
         open={editor !== null}
         onClose={closeEditor}
         title={isEdit ? 'Editar médico' : 'Añadir médico'}

@@ -276,7 +276,7 @@ export default function Consultations({ query, navigate }) {
                 <>
                   <span className="row hide-sm" style={{ gap: 2 }}>
                     <IconButton icon="edit" label="Editar consulta" onClick={() => openEdit(r)} />
-                    <IconButton icon="trash" label="Eliminar consulta" danger onClick={() => askDelete(r)} />
+                    <IconButton can="consultas.borrar" icon="trash" label="Eliminar consulta" danger onClick={() => askDelete(r)} />
                   </span>
                   <IconButton icon="chevronRight" label="Ver detalle" onClick={() => setViewing({ idConsulta: r.idConsulta })} />
                 </>
@@ -300,7 +300,7 @@ export default function Consultations({ query, navigate }) {
         subtitle={detail ? `${nameOr(detail.paciente, 'Paciente desconocido')} · ${fmtDate(detail.cita?.fecha)}` : undefined}
         footer={detail && (
           <>
-            <IconButton icon="trash" label="Eliminar consulta" danger style={{ marginRight: 'auto' }} onClick={() => askDelete(detail)} />
+            <IconButton can="consultas.borrar" icon="trash" label="Eliminar consulta" danger style={{ marginRight: 'auto' }} onClick={() => askDelete(detail)} />
             <Button onClick={closeDetail}>Cerrar</Button>
             <Button variant="primary" icon="edit" onClick={() => openEdit(detail)}>Editar</Button>
           </>
@@ -347,7 +347,7 @@ export default function Consultations({ query, navigate }) {
         footer={
           <>
             <Button variant="ghost" onClick={closeForm}>Cancelar</Button>
-            <Button variant="primary" icon="calendar" onClick={() => navigate('citas', { nueva: 1 })}>Programar cita</Button>
+            <Button can="citas" variant="primary" icon="calendar" onClick={() => navigate('citas', { nueva: 1 })}>Programar cita</Button>
           </>
         }
       >

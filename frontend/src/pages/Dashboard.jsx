@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../icons.jsx'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Person, StatCard, usePanel } from '../components/ui.jsx'
+import { useCan } from '../components/account.js'
 import { dateOnly, fmtDate, fmtTime, fullName, todayISO } from '../api.js'
 
 const MAX_SPECIALTIES = 6
@@ -133,6 +134,7 @@ const footSkeleton = <span className="skeleton" style={{ display: 'block', width
 
 // ---------------- page ----------------
 export default function Dashboard({ navigate }) {
+  const can = useCan()
   // Kept in state so render stays pure. It is refreshed every minute and when
   // the tab regains focus, so a screen left open overnight rolls over to the
   // new day and the greeting follows the time of day.
@@ -193,8 +195,8 @@ export default function Dashboard({ navigate }) {
       subtitle={subtitle}
       actions={
         <>
-          <Button icon="users" onClick={() => navigate('pacientes', { nuevo: 1 })}>Registrar paciente</Button>
-          <Button variant="primary" icon="plus" onClick={() => navigate('citas', { nueva: 1 })}>Nueva cita</Button>
+          <Button can="pacientes" icon="users" onClick={() => navigate('pacientes', { nuevo: 1 })}>Registrar paciente</Button>
+          <Button can="citas" variant="primary" icon="plus" onClick={() => navigate('citas', { nueva: 1 })}>Nueva cita</Button>
         </>
       }
     />
@@ -248,7 +250,7 @@ export default function Dashboard({ navigate }) {
         icon="calendar"
         title="Agenda despejada"
         text="No hay citas para hoy ni próximas en la agenda. Programe una cita para empezar a organizar el día."
-        action={<Button variant="primary" icon="plus" onClick={() => navigate('citas', { nueva: 1 })}>Nueva cita</Button>}
+        action={<Button can="citas" variant="primary" icon="plus" onClick={() => navigate('citas', { nueva: 1 })}>Nueva cita</Button>}
       />
     )
   }
@@ -379,17 +381,19 @@ export default function Dashboard({ navigate }) {
           <Card
             title="Carga por especialidad"
             subtitle="Citas asignadas según el área del médico"
-            action={<LinkAction onClick={() => navigate('especialidades')} label="Ver todas las especialidades">Ver todas</LinkAction>}
+            action={can('directorio') && <LinkAction onClick={() => navigate('especialidades')} label="Ver todas las especialidades">Ver todas</LinkAction>}
           >
             {workload}
           </Card>
-          <Card
-            title="Consultas recientes"
-            subtitle="Últimos diagnósticos registrados"
-            action={<LinkAction onClick={() => navigate('consultas')} label="Ver todas las consultas">Ver todas</LinkAction>}
-          >
-            {recent}
-          </Card>
+          {can('consultas.ver') && (
+            <Card
+              title="Consultas recientes"
+              subtitle="Últimos diagnósticos registrados"
+              action={<LinkAction onClick={() => navigate('consultas')} label="Ver todas las consultas">Ver todas</LinkAction>}
+            >
+              {recent}
+            </Card>
+          )}
         </div>
       </div>
     </>

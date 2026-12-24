@@ -38,6 +38,7 @@ const demo = {
     { idCita: 5, idPaciente: 5, idDoctor: 3, fecha: day(1), hora: '09:45:00', motivo: 'Migrañas recurrentes' },
     { idCita: 6, idPaciente: 1, idDoctor: 4, fecha: day(3), hora: '15:00:00', motivo: 'Seguimiento de laboratorio' },
   ],
+  usuarios: [],
   consultas: [
     { idConsulta: 1, idCita: 1, diagnostico: 'Paciente saludable', observaciones: 'Repetir chequeo en 12 meses' },
     { idConsulta: 2, idCita: 2, diagnostico: 'Infección respiratoria leve', observaciones: 'Reposo e hidratación' },
@@ -48,7 +49,10 @@ export async function demoCall(key, method, id, body) {
   const { id: idField } = RESOURCES[key]
   const list = demo[key]
   await new Promise((r) => setTimeout(r, 120))
-  if (method === 'GET') return structuredClone(list)
+  if (method === 'GET') {
+    const attended = new Set(demo.consultas.map((c) => c.idCita))
+    return structuredClone(key === 'citas' ? list.map((c) => ({ ...c, atendida: attended.has(c.idCita) })) : list)
+  }
   if (method === 'POST') {
     const item = { ...body, [idField]: Math.max(0, ...list.map((x) => x[idField])) + 1 }
     list.push(item)

@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react'
 // /api is proxied to the ASP.NET backend (backend/Properties/launchSettings.json → http profile).
 export default defineConfig({
   plugins: [react()],
+  // The CSP in vercel.json does not allow data: fonts, so every asset is its own file.
+  build: { assetsInlineLimit: 0 },
   server: {
     port: 5173,
     proxy: {

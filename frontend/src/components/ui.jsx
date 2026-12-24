@@ -2,11 +2,14 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import Icon from '../icons.jsx'
 import { api, initials } from '../api.js'
+import { useCan } from './account.js'
 
 // ---------------- data ----------------
 // Loads several resources at once: const { data, loading, error, reload } = useData(['citas', 'pacientes'])
 export function useData(keys) {
-  const keyStr = keys.join(',')
+  const can = useCan()
+  // Diagnoses are not for every role: without permission the list is simply empty.
+  const keyStr = keys.filter((k) => k !== 'consultas' || can('consultas.ver')).join(',')
   const [state, setState] = useState({ data: {}, loading: true, error: null })
   const load = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }))
@@ -75,7 +78,10 @@ export function ToastProvider({ children }) {
 }
 
 // ---------------- primitives ----------------
-export function Button({ variant, size, icon, children, className = '', ...rest }) {
+// can="citas": the button only exists for roles with that permission (see auth.js).
+export function Button({ variant, size, icon, children, className = '', can, ...rest }) {
+  const allowed = useCan()(can)
+  if (!allowed) return null
   const cls = ['btn', variant && `btn-${variant}`, size && `btn-${size}`, className].filter(Boolean).join(' ')
   return (
     <button type="button" className={cls} {...rest}>
@@ -85,7 +91,9 @@ export function Button({ variant, size, icon, children, className = '', ...rest 
   )
 }
 
-export function IconButton({ icon, label, danger, ...rest }) {
+export function IconButton({ icon, label, danger, can, ...rest }) {
+  const allowed = useCan()(can)
+  if (!allowed) return null
   return (
     <button type="button" className={`btn btn-icon${danger ? ' danger' : ''}`} aria-label={label} title={label} {...rest}>
       <Icon name={icon} size={16} />
@@ -359,7 +367,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size, 
 }
 
 // Form modal: handles submit + busy state. onSubmit should throw on failure.
-export function FormModal({ open, onClose, title, subtitle, submitLabel = 'Guardar', onSubmit, children, size }) {
+export function FormModal({ open: requested, can, onClose, title, subtitle, submitLabel = 'Guardar', onSubmit, children, size }) {
+  const open = useCan()(can) && requested
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   useEffect(() => { if (open) setError(null) }, [open])

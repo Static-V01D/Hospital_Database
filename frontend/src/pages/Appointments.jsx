@@ -12,8 +12,9 @@ import {
   Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, FormModal,
   IconButton, Modal, PageHeader, Person, SearchInput, Segmented, byId, useData, useToast,
 } from '../components/ui.jsx'
+import { useCan } from '../components/account.js'
 
-const RESOURCES_USED = ['citas', 'pacientes', 'doctores', 'especialidades', 'consultas']
+const RESOURCES_USED = ['citas', 'pacientes', 'doctores', 'especialidades']
 const EMPTY = []
 
 const RANGES = [
@@ -99,6 +100,10 @@ const formFromCita = (c) => ({
   motivo: c.motivo ?? '',
 })
 
+// Same limits as the API (HorarioClinica) and the database.
+const OPENS = '06:00'
+const CLOSES = '22:00'
+
 const QUARTER_HOUR_MSG = 'Use intervalos de 15 minutos (:00, :15, :30 o :45).'
 
 function validate(form, { pacientesById, doctoresById, citas, editingId, quarterHour }) {
@@ -109,6 +114,7 @@ function validate(form, { pacientesById, doctoresById, citas, editingId, quarter
   else if (!doctoresById[form.idDoctor]) e.idDoctor = 'El médico seleccionado no existe.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.fecha)) e.fecha = 'Indique una fecha válida.'
   if (!/^\d{2}:\d{2}$/.test(hhmm(form.hora))) e.hora = 'Indique una hora válida.'
+  else if (hhmm(form.hora) < OPENS || hhmm(form.hora) > CLOSES) e.hora = `Las citas son entre las ${fmtTime(OPENS)} y las ${fmtTime(CLOSES)}.`
   else if (quarterHour && Number(hhmm(form.hora).slice(3)) % 15) e.hora = QUARTER_HOUR_MSG
   if (!form.motivo.trim()) e.motivo = 'Describa el motivo de la cita.'
 
@@ -132,12 +138,12 @@ const truncate = (maxWidth) => ({ maxWidth, overflow: 'hidden', textOverflow: 'e
 // ---------- page ----------
 export default function Appointments({ query, navigate }) {
   const toast = useToast()
+  const can = useCan()
   const { data, loading, error, reload } = useData(RESOURCES_USED)
   const citas = data.citas ?? EMPTY
   const pacientes = data.pacientes ?? EMPTY
   const doctores = data.doctores ?? EMPTY
   const especialidades = data.especialidades ?? EMPTY
-  const consultas = data.consultas ?? EMPTY
   const firstLoad = loading && !data.citas
   const today = todayISO()
 
@@ -163,7 +169,6 @@ export default function Appointments({ query, navigate }) {
   const pacientesById = useMemo(() => byId(pacientes, 'idPaciente'), [pacientes])
   const doctoresById = useMemo(() => byId(doctores, 'idDoctor'), [doctores])
   const especialidadesById = useMemo(() => byId(especialidades, 'idEspecialidad'), [especialidades])
-  const consultaByCita = useMemo(() => byId(consultas, 'idCita'), [consultas])
 
   const pacientesSorted = useMemo(() => [...pacientes].sort(byName), [pacientes])
   const doctorGroups = useMemo(() => groupDoctors(doctores, especialidadesById), [doctores, especialidadesById])
@@ -174,20 +179,18 @@ export default function Appointments({ query, navigate }) {
         const pac = pacientesById[c.idPaciente]
         const med = doctoresById[c.idDoctor]
         const esp = med ? especialidadesById[med.idEspecialidad] : undefined
-        const consulta = consultaByCita[c.idCita]
         return {
           ...c,
           pac,
           med,
           esp,
-          consulta,
           range: rangeOf(c, today),
-          status: statusOf(c, Boolean(consulta), today),
+          status: statusOf(c, c.atendida, today),
           key: sortKey(c),
           text: norm([pac && fullName(pac), med && fullName(med), esp?.nombre, c.motivo].filter(Boolean).join(' ')),
         }
       }),
-    [citas, pacientesById, doctoresById, especialidadesById, consultaByCita, today],
+    [citas, pacientesById, doctoresById, especialidadesById, today],
   )
 
   const terms = useMemo(() => norm(search).split(/\s+/).filter(Boolean), [search])
@@ -387,11 +390,11 @@ export default function Appointments({ query, navigate }) {
 
   const rowActions = (r) => (
     <>
-      {!r.consulta && (
-        <IconButton icon="clipboard" label="Registrar consulta" onClick={() => navigate('consultas', { nueva: 1, cita: r.idCita })} />
+      {!r.atendida && (
+        <IconButton can="consultas" icon="clipboard" label="Registrar consulta" onClick={() => navigate('consultas', { nueva: 1, cita: r.idCita })} />
       )}
-      <IconButton icon="edit" label="Editar cita" onClick={() => openEdit(r)} />
-      <IconButton icon="trash" label="Eliminar cita" danger onClick={() => setToDelete(r)} />
+      <IconButton can="citas" icon="edit" label="Editar cita" onClick={() => openEdit(r)} />
+      <IconButton can="citas" icon="trash" label="Eliminar cita" danger onClick={() => setToDelete(r)} />
     </>
   )
 
@@ -403,7 +406,7 @@ export default function Appointments({ query, navigate }) {
         icon="calendar"
         title="Aún no hay citas programadas"
         text="Programe la primera cita para comenzar a organizar la agenda de la clínica."
-        action={<Button variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
+        action={<Button can="citas" variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
       />
     )
   } else if (terms.length || doctorFilter) {
@@ -428,7 +431,7 @@ export default function Appointments({ query, navigate }) {
         action={
           <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             <Button onClick={clearPaciente}>Ver todas las citas</Button>
-            <Button variant="primary" icon="plus" onClick={() => openCreate()}>Agendar cita</Button>
+            <Button can="citas" variant="primary" icon="plus" onClick={() => openCreate()}>Agendar cita</Button>
           </div>
         }
       />
@@ -443,7 +446,7 @@ export default function Appointments({ query, navigate }) {
         action={
           <div className="row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             <Button onClick={() => setRange('todas')}>Ver todas</Button>
-            {range !== 'pasadas' && <Button variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
+            {range !== 'pasadas' && <Button can="citas" variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
           </div>
         }
       />
@@ -458,7 +461,7 @@ export default function Appointments({ query, navigate }) {
       <PageHeader
         title="Citas"
         subtitle="Programe, reprograme y dé seguimiento a las citas médicas."
-        actions={<Button variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
+        actions={<Button can="citas" variant="primary" icon="plus" onClick={() => openCreate()}>Nueva cita</Button>}
       />
 
       <Card>
@@ -505,7 +508,7 @@ export default function Appointments({ query, navigate }) {
               rowKey="idCita"
               loading={firstLoad}
               empty={empty}
-              onRowClick={openEdit}
+              onRowClick={can('citas') ? openEdit : undefined}
               actions={rowActions}
               footer={
                 <span>
@@ -520,6 +523,7 @@ export default function Appointments({ query, navigate }) {
 
       {/* ---------- create / edit ---------- */}
       <FormModal
+        can="citas"
         open={formOpen}
         onClose={closeForm}
         title={editing ? 'Editar cita' : 'Nueva cita'}
@@ -608,7 +612,7 @@ export default function Appointments({ query, navigate }) {
 
       {/* ---------- delete ---------- */}
       <ConfirmDialog
-        open={Boolean(toDelete) && !toDelete.consulta}
+        open={Boolean(toDelete) && !toDelete.atendida}
         onClose={closeDelete}
         onConfirm={confirmDelete}
         title="¿Eliminar esta cita?"
@@ -625,21 +629,21 @@ export default function Appointments({ query, navigate }) {
 
       {/* A cita with a registered consulta can't be deleted until the consulta is removed. */}
       <Modal
-        open={Boolean(toDelete?.consulta)}
+        open={Boolean(toDelete?.atendida)}
         onClose={closeDelete}
         title="No se puede eliminar esta cita"
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={closeDelete}>Cerrar</Button>
-            <Button variant="primary" icon="clipboard" onClick={() => navigate('consultas')}>Ir a Consultas</Button>
+            <Button can="consultas.ver" variant="primary" icon="clipboard" onClick={() => navigate('consultas')}>Ir a Consultas</Button>
           </>
         }
       >
         {toDelete && (
           <p className="muted">
             La cita de <strong>{fullName(toDelete.pac)}</strong> del {deleteWhen} ya tiene una consulta registrada.
-            Para eliminar la cita, elimine primero la consulta desde la sección Consultas.
+            Un administrador debe eliminar primero la consulta para poder eliminar la cita.
           </p>
         )}
       </Modal>
