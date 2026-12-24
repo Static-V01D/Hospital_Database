@@ -13,7 +13,7 @@ namespace HospitalAPI.Services
     /// devuelto en una sola respuesta. Antes el navegador descargaba las cinco
     /// tablas completas y hacía estas cuentas por su lado.
     /// </summary>
-    public class PanelService(ApplicationDbContext db, IReloj reloj)
+    public class PanelService(ApplicationDbContext db, IReloj reloj, IUsuarioActual usuario)
     {
         private const int MaxProximas = 5;
         private const int MaxConsultasRecientes = 4;
@@ -35,7 +35,11 @@ namespace HospitalAPI.Services
             var dia = (hoy ?? reloj.Hoy).Date;
             var finSemana = dia.AddDays(7);
 
-            var citasHoy = await db.Citas.AsNoTracking()
+            // Un médico ve el panel de su propia agenda; recepción, sin diagnósticos.
+            var propio = usuario.SoloDoctor;
+            var citas = db.Citas.AsNoTracking().Where(c => propio == null || c.IdDoctor == propio);
+
+            var citasHoy = await citas
                 .Where(c => c.Fecha == dia)
                 .OrderBy(c => c.Hora).ThenBy(c => c.IdCita)
                 .Select(ACitaPanel)
@@ -44,17 +48,19 @@ namespace HospitalAPI.Services
             // El panel solo enseña las próximas cuando hoy no hay ninguna.
             var proximas = citasHoy.Count > 0
                 ? []
-                : await db.Citas.AsNoTracking()
+                : await citas
                     .Where(c => c.Fecha > dia)
                     .OrderBy(c => c.Fecha).ThenBy(c => c.Hora).ThenBy(c => c.IdCita)
                     .Take(MaxProximas)
                     .Select(ACitaPanel)
                     .ToListAsync();
 
-            var citasProximos7Dias = await db.Citas.CountAsync(c => c.Fecha > dia && c.Fecha <= finSemana);
+            var citasProximos7Dias = await citas.CountAsync(c => c.Fecha > dia && c.Fecha <= finSemana);
 
-            var totalPacientes = await db.Pacientes.CountAsync();
-            var pacientesConCitaActiva = await db.Citas
+            var totalPacientes = propio == null
+                ? await db.Pacientes.CountAsync()
+                : await citas.Select(c => c.IdPaciente).Distinct().CountAsync();
+            var pacientesConCitaActiva = await citas
                 .Where(c => c.Fecha >= dia && c.Consulta == null)
                 .Select(c => c.IdPaciente)
                 .Distinct()
@@ -70,7 +76,8 @@ namespace HospitalAPI.Services
                 })
                 .ToListAsync();
 
-            var recientes = await db.Consultas.AsNoTracking()
+            var recientes = usuario.Rol == Roles.Recepcion ? [] : await db.Consultas.AsNoTracking()
+                .Where(c => propio == null || c.Cita!.IdDoctor == propio)
                 .OrderByDescending(c => c.IdConsulta)
                 .Take(MaxConsultasRecientes)
                 .Select(c => new ConsultaRecienteDTO

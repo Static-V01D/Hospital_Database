@@ -13,7 +13,7 @@ public class EndurecimientoTests(ApiFixture fixture) : ApiTestBase(fixture)
         Fixture.WithWebHostBuilder(b =>
         {
             foreach (var (clave, valor) in ajustes) b.UseSetting(clave, valor);
-        }).CreateClient();
+        }).CreateClient().ConToken(Sesiones.Token(Sesiones.AdminId));
 
     // En producción no se leen los user-secrets: se pasa la conexión ya resuelta.
     private HttpClient ClienteProduccion(string direccion = "https://localhost") =>
@@ -23,7 +23,8 @@ public class EndurecimientoTests(ApiFixture fixture) : ApiTestBase(fixture)
             var config = Fixture.Services.GetRequiredService<IConfiguration>();
             b.UseSetting("ConnectionStrings:DefaultConnection", config.GetConnectionString("DefaultConnection"));
             b.UseSetting("Supabase:DbPassword", config["Supabase:DbPassword"]);
-        }).CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(direccion), AllowAutoRedirect = false });
+        }).CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri(direccion), AllowAutoRedirect = false })
+            .ConToken(Sesiones.Token(Sesiones.AdminId));
 
     [Theory]
     [InlineData("/api/health")]

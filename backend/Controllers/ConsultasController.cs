@@ -1,12 +1,14 @@
 using HospitalAPI.Common;
 using HospitalAPI.DTOs;
 using HospitalAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalAPI.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles = Roles.AdminOMedico)]
     public class ConsultasController(ConsultaService servicio) : ControllerBase
     {
         // GET: api/consultas?pagina=1&tamano=50
@@ -37,6 +39,7 @@ namespace HospitalAPI.Controllers
 
         // DELETE: api/consultas/1
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = Roles.Admin)]
         public async Task<IActionResult> DeleteConsulta(int id)
         {
             await servicio.Borrar(id);

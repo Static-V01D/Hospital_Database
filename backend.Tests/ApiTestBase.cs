@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using HospitalAPI.Mantenimiento;
 
 namespace HospitalAPI.Tests;
 
@@ -8,7 +9,7 @@ namespace HospitalAPI.Tests;
 public record EspecialidadJson(int IdEspecialidad, string Nombre);
 public record DoctorJson(int IdDoctor, string Nombre, string Apellido, int IdEspecialidad, EspecialidadJson? Especialidad);
 public record PacienteJson(int IdPaciente, string Nombre, string Apellido, string? FechaNacimiento, string Telefono, string Email);
-public record CitaJson(int IdCita, int IdPaciente, int IdDoctor, string Fecha, string Hora, string Motivo, PacienteJson? Paciente, DoctorJson? Doctor);
+public record CitaJson(int IdCita, int IdPaciente, int IdDoctor, string Fecha, string Hora, string Motivo, bool Atendida, PacienteJson? Paciente, DoctorJson? Doctor);
 public record ConsultaJson(int IdConsulta, int IdCita, string Diagnostico, string Observaciones);
 public record ProblemaJson(string? Title, int? Status, string? Detail, Dictionary<string, string[]>? Errors);
 
@@ -24,7 +25,29 @@ public abstract class ApiTestBase
     protected ApiTestBase(ApiFixture fixture)
     {
         Fixture = fixture;
-        Client = fixture.CreateClient();
+        Client = fixture.CreateClient().ConToken(Sesiones.Token(Sesiones.AdminId));
+    }
+
+    /// <summary>Cliente sin sesión, o con el token indicado.</summary>
+    protected HttpClient Cliente(string? token = null)
+    {
+        var cliente = Fixture.CreateClient();
+        return token is null ? cliente : cliente.ConToken(token);
+    }
+
+    protected HttpClient ComoRecepcion() => Cliente(Sesiones.Token(Sesiones.RecepcionId, aal: "aal1"));
+
+    /// <summary>Crea un médico con su cuenta y devuelve un cliente con su sesión.</summary>
+    protected async Task<(DoctorJson Doctor, HttpClient Cliente, Guid Id)> CrearMedicoConSesion()
+    {
+        var doctor = await CrearDoctor();
+        var id = Guid.NewGuid();
+        await using var conexion = await Fixture.AbrirComoDueno();
+        await conexion.Ejecutar($"""
+            insert into usuario (id_usuario, correo, nombre, rol, id_doctor)
+            values ('{id}', '{id}@example.com', 'Médico de Prueba', 'medico', {doctor.IdDoctor})
+            """);
+        return (doctor, Cliente(Sesiones.Token(id, aal: "aal1")), id);
     }
 
     protected static string Unico(string prefijo) => $"{prefijo} {Guid.NewGuid().ToString("N")[..8]}";

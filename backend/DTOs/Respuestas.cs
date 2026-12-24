@@ -47,6 +47,8 @@ namespace HospitalAPI.DTOs
         public DateTime Fecha { get; set; }
         public TimeSpan Hora { get; set; }
         public string Motivo { get; set; } = "";
+        /// <summary>Ya tiene una consulta registrada.</summary>
+        public bool Atendida { get; set; }
         public PacienteDTO? Paciente { get; set; }
         public DoctorSimpleDTO? Doctor { get; set; }
     }
@@ -115,5 +117,39 @@ namespace HospitalAPI.DTOs
 
         public List<CargaEspecialidadDTO> CargaPorEspecialidad { get; set; } = [];
         public List<ConsultaRecienteDTO> ConsultasRecientes { get; set; } = [];
+    }
+
+    // ============================================
+    // CUENTAS
+    // ============================================
+
+    public class YoDTO
+    {
+        public string Nombre { get; set; } = "";
+        /// <summary>Null mientras la cuenta no pueda trabajar (ver Estado).</summary>
+        public string? Rol { get; set; }
+        /// <summary>"activa", "sin_acceso" o "falta_segundo_factor".</summary>
+        public string Estado { get; set; } = "";
+    }
+
+    public class UsuarioDTO
+    {
+        public Guid IdUsuario { get; set; }
+        public string Correo { get; set; } = "";
+        public string Nombre { get; set; } = "";
+        public string Rol { get; set; } = "";
+        public bool Activo { get; set; }
+        public int? IdDoctor { get; set; }
+    }
+
+    public class EnlaceDTO
+    {
+        /// <summary>Un solo uso. Quien lo abra pone la contraseña de la cuenta.</summary>
+        public string Enlace { get; set; } = "";
+    }
+
+    public class UsuarioCreadoDTO : EnlaceDTO
+    {
+        public UsuarioDTO Usuario { get; set; } = new();
     }
 }

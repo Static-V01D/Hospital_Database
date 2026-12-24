@@ -91,6 +91,34 @@ namespace HospitalAPI.DTOs
         public string? Observaciones { get; set; }
     }
 
+    public abstract class UsuarioRequest
+    {
+        [Required(ErrorMessage = "Escriba el nombre de la persona.")]
+        [StringLength(100, ErrorMessage = "El nombre no puede pasar de 100 caracteres.")]
+        public string? Nombre { get; set; }
+
+        [Required(ErrorMessage = "Seleccione el rol.")]
+        [RegularExpression("^(admin|recepcion|medico)$", ErrorMessage = "Seleccione un rol válido.")]
+        public string? Rol { get; set; }
+
+        /// <summary>Obligatorio para el rol "medico"; vacío en los demás.</summary>
+        public int? IdDoctor { get; set; }
+    }
+
+    public class UsuarioCrearRequest : UsuarioRequest
+    {
+        [Required(ErrorMessage = "Escriba el correo.")]
+        [CorreoOpcional]
+        [StringLength(100, ErrorMessage = "El correo no puede pasar de 100 caracteres.")]
+        public string? Correo { get; set; }
+    }
+
+    public class UsuarioEditarRequest : UsuarioRequest
+    {
+        [Required(ErrorMessage = "Indique si la cuenta está activa.")]
+        public bool? Activo { get; set; }
+    }
+
     // ============================================
     // FILTROS DE LISTADO (query string)
     // ============================================

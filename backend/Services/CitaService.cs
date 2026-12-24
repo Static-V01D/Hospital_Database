@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalAPI.Services
 {
-    public class CitaService(ApplicationDbContext db, IReloj reloj)
+    public class CitaService(ApplicationDbContext db, IReloj reloj, IUsuarioActual usuario)
     {
         private static readonly Expression<Func<Cita, CitaDTO>> ADto = c => new CitaDTO
         {
@@ -17,6 +17,7 @@ namespace HospitalAPI.Services
             Fecha = c.Fecha,
             Hora = c.Hora,
             Motivo = c.Motivo ?? "",
+            Atendida = c.Consulta != null,
             Paciente = new PacienteDTO
             {
                 IdPaciente = c.Paciente!.IdPaciente,
@@ -35,9 +36,15 @@ namespace HospitalAPI.Services
             },
         };
 
+        // Un médico solo ve sus citas.
+        private IQueryable<Cita> Visibles() =>
+            usuario.SoloDoctor is { } propio
+                ? db.Citas.AsNoTracking().Where(c => c.IdDoctor == propio)
+                : db.Citas.AsNoTracking();
+
         public Task<ResultadoLista<CitaDTO>> Listar(CitasFiltro filtro, PaginacionQuery paginacion)
         {
-            var consulta = db.Citas.AsNoTracking();
+            var consulta = Visibles();
 
             if (filtro.Desde is { } desde) consulta = consulta.Where(c => c.Fecha >= desde.Date);
             if (filtro.Hasta is { } hasta) consulta = consulta.Where(c => c.Fecha <= hasta.Date);
@@ -51,7 +58,7 @@ namespace HospitalAPI.Services
         }
 
         public async Task<CitaDTO> Obtener(int id) =>
-            await db.Citas.AsNoTracking().Where(c => c.IdCita == id).Select(ADto).FirstOrDefaultAsync()
+            await Visibles().Where(c => c.IdCita == id).Select(ADto).FirstOrDefaultAsync()
             ?? throw NoExiste();
 
         public async Task<CitaDTO> Crear(CitaRequest request)

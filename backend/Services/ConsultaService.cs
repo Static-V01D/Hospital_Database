@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalAPI.Services
 {
-    public class ConsultaService(ApplicationDbContext db, IReloj reloj)
+    public class ConsultaService(ApplicationDbContext db, IReloj reloj, IUsuarioActual usuario)
     {
         private static readonly Expression<Func<Consulta, ConsultaDTO>> ADto = c => new ConsultaDTO
         {
@@ -17,14 +17,21 @@ namespace HospitalAPI.Services
             Observaciones = c.Observaciones ?? "",
         };
 
+        // Un médico solo ve y edita las consultas de sus propias citas. Las
+        // ajenas se tratan como inexistentes, para no revelar que existen.
+        private IQueryable<Consulta> Visibles() =>
+            usuario.SoloDoctor is { } propio
+                ? db.Consultas.Where(c => c.Cita!.IdDoctor == propio)
+                : db.Consultas;
+
         public Task<ResultadoLista<ConsultaDTO>> Listar(PaginacionQuery paginacion) =>
-            db.Consultas.AsNoTracking()
+            Visibles().AsNoTracking()
                 .OrderBy(c => c.IdConsulta)
                 .Select(ADto)
                 .PaginarAsync(paginacion);
 
         public async Task<ConsultaDTO> Obtener(int id) =>
-            await db.Consultas.AsNoTracking().Where(c => c.IdConsulta == id).Select(ADto).FirstOrDefaultAsync()
+            await Visibles().AsNoTracking().Where(c => c.IdConsulta == id).Select(ADto).FirstOrDefaultAsync()
             ?? throw NoExiste();
 
         public async Task<ConsultaDTO> Crear(ConsultaRequest request)
@@ -41,7 +48,7 @@ namespace HospitalAPI.Services
 
         public async Task Actualizar(int id, ConsultaRequest request)
         {
-            var consulta = await db.Consultas.FindAsync(id) ?? throw NoExiste();
+            var consulta = await Visibles().FirstOrDefaultAsync(c => c.IdConsulta == id) ?? throw NoExiste();
             if (consulta.IdCita != request.IdCita)
                 await ExigirCitaDisponible(request.IdCita, idPropio: id);
 
@@ -51,7 +58,7 @@ namespace HospitalAPI.Services
 
         public async Task Borrar(int id)
         {
-            var consulta = await db.Consultas.FindAsync(id) ?? throw NoExiste();
+            var consulta = await Visibles().FirstOrDefaultAsync(c => c.IdConsulta == id) ?? throw NoExiste();
             db.Consultas.Remove(consulta);
             await db.SaveChangesAsync();
         }
@@ -66,8 +73,9 @@ namespace HospitalAPI.Services
         // La cita debe existir, ser de hoy o anterior, y no tener ya una consulta.
         private async Task ExigirCitaDisponible(int idCita, int? idPropio)
         {
+            var propio = usuario.SoloDoctor;
             var cita = await db.Citas.AsNoTracking()
-                .Where(c => c.IdCita == idCita)
+                .Where(c => c.IdCita == idCita && (propio == null || c.IdDoctor == propio))
                 .Select(c => new { c.Fecha, IdConsulta = (int?)c.Consulta!.IdConsulta })
                 .FirstOrDefaultAsync()
                 ?? throw new DatosInvalidosException("idCita", "La cita indicada no existe.");

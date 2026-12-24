@@ -1,6 +1,7 @@
 using HospitalAPI.Common;
 using HospitalAPI.DTOs;
 using HospitalAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalAPI.Controllers
@@ -21,6 +22,7 @@ namespace HospitalAPI.Controllers
 
         // POST: api/doctores
         [HttpPost]
+        [Authorize(Roles = Roles.Admin)]
         public async Task<ActionResult<DoctorDTO>> PostDoctor(DoctorRequest request)
         {
             var creado = await servicio.Crear(request);
@@ -29,6 +31,7 @@ namespace HospitalAPI.Controllers
 
         // PUT: api/doctores/1
         [HttpPut("{id:int}")]
+        [Authorize(Roles = Roles.Admin)]
         public async Task<IActionResult> PutDoctor(int id, DoctorRequest request)
         {
             await servicio.Actualizar(id, request);
@@ -37,6 +40,7 @@ namespace HospitalAPI.Controllers
 
         // DELETE: api/doctores/1
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = Roles.Admin)]
         public async Task<IActionResult> DeleteDoctor(int id)
         {
             await servicio.Borrar(id);

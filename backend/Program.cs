@@ -52,6 +52,11 @@ builder.Services.AddScoped<PacienteService>();
 builder.Services.AddScoped<CitaService>();
 builder.Services.AddScoped<ConsultaService>();
 builder.Services.AddScoped<PanelService>();
+builder.Services.AddScoped<UsuarioService>();
+builder.Services.AddHttpClient<ICuentasSupabase, CuentasSupabase>(http => http.Timeout = TimeSpan.FromSeconds(10));
+
+// 🔹 Inicio de sesión y permisos por rol (cerrado por defecto)
+builder.Services.AddAutenticacion(builder.Configuration);
 
 // 🔹 Configurar Swagger (documentación automática de la API)
 builder.Services.AddEndpointsApiExplorer();
@@ -106,6 +111,7 @@ else
 app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 // 🔹 Mapear controllers (activar endpoints)
@@ -129,7 +135,7 @@ app.MapGet("/api/health", async (ApplicationDbContext db, ILogger<Program> logge
             detail: "La base de datos no responde. Inténtelo de nuevo en unos minutos.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-});
+}).AllowAnonymous();
 
 // ============================================
 // EJECUTAR LA APP

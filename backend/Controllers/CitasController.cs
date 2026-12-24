@@ -1,6 +1,7 @@
 using HospitalAPI.Common;
 using HospitalAPI.DTOs;
 using HospitalAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalAPI.Controllers
@@ -21,6 +22,7 @@ namespace HospitalAPI.Controllers
 
         // POST: api/citas
         [HttpPost]
+        [Authorize(Roles = Roles.AdminORecepcion)]
         public async Task<ActionResult<CitaDTO>> PostCita(CitaRequest request)
         {
             var creada = await servicio.Crear(request);
@@ -29,6 +31,7 @@ namespace HospitalAPI.Controllers
 
         // PUT: api/citas/1
         [HttpPut("{id:int}")]
+        [Authorize(Roles = Roles.AdminORecepcion)]
         public async Task<IActionResult> PutCita(int id, CitaRequest request)
         {
             await servicio.Actualizar(id, request);
@@ -37,6 +40,7 @@ namespace HospitalAPI.Controllers
 
         // DELETE: api/citas/1
         [HttpDelete("{id:int}")]
+        [Authorize(Roles = Roles.AdminORecepcion)]
         public async Task<IActionResult> DeleteCita(int id)
         {
             await servicio.Borrar(id);

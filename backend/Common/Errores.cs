@@ -32,6 +32,9 @@ namespace HospitalAPI.Common
     public class ConflictoException(string detail)
         : ApiException(StatusCodes.Status409Conflict, "Conflicto", detail);
 
+    public class ServicioNoDisponibleException(string detail)
+        : ApiException(StatusCodes.Status503ServiceUnavailable, "Servicio no disponible", detail);
+
     public class DatosInvalidosException : ApiException
     {
         public DatosInvalidosException(string campo, string mensaje)

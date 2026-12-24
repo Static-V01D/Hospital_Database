@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalAPI.Services
 {
-    public class PacienteService(ApplicationDbContext db, IReloj reloj)
+    public class PacienteService(ApplicationDbContext db, IReloj reloj, IUsuarioActual usuario)
     {
         private static readonly Expression<Func<Paciente, PacienteDTO>> ADto = p => new PacienteDTO
         {
@@ -19,10 +19,16 @@ namespace HospitalAPI.Services
             Email = p.Email ?? "",
         };
 
+        // Un médico solo ve a los pacientes con los que tiene alguna cita.
+        private IQueryable<Paciente> Visibles() =>
+            usuario.SoloDoctor is { } propio
+                ? db.Pacientes.AsNoTracking().Where(p => p.Citas!.Any(c => c.IdDoctor == propio))
+                : db.Pacientes.AsNoTracking();
+
         /// <param name="buscar">Texto libre: coincide con nombre y apellido, correo o teléfono.</param>
         public Task<ResultadoLista<PacienteDTO>> Listar(string? buscar, PaginacionQuery paginacion)
         {
-            var consulta = db.Pacientes.AsNoTracking();
+            var consulta = Visibles();
 
             var texto = Texto.Limpiar(buscar);
             if (texto.Length > 0)
@@ -38,7 +44,7 @@ namespace HospitalAPI.Services
         }
 
         public async Task<PacienteDTO> Obtener(int id) =>
-            await db.Pacientes.AsNoTracking().Where(p => p.IdPaciente == id).Select(ADto).FirstOrDefaultAsync()
+            await Visibles().Where(p => p.IdPaciente == id).Select(ADto).FirstOrDefaultAsync()
             ?? throw NoExiste();
 
         public async Task<PacienteDTO> Crear(PacienteRequest request)

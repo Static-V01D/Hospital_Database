@@ -44,6 +44,7 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddDbContext<ApplicationDbContext>((sp, options) => options
                 .UseNpgsql(Conexion.Administrador(sp.GetRequiredService<IConfiguration>()))
                 .AddInterceptors(new ComoRolDelApi()));
+            Sesiones.Configurar(services);
         });
 
         // Varias pruebas provocan errores a propósito; sin esto la salida se
@@ -75,6 +76,11 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await using var conexion = await AbrirComoDueno();
         await conexion.Ejecutar($"drop schema if exists {TestSchema} cascade; create schema {TestSchema};");
         await Migrador.Aplicar(conexion, TestSchema);
+        await conexion.Ejecutar($"""
+            insert into usuario (id_usuario, correo, nombre, rol) values
+                ('{Sesiones.AdminId}', 'admin@example.com', 'Admin de Prueba', 'admin'),
+                ('{Sesiones.RecepcionId}', 'recepcion@example.com', 'Recepción de Prueba', 'recepcion')
+            """);
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;

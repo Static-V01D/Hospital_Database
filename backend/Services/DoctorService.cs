@@ -67,6 +67,9 @@ namespace HospitalAPI.Services
                     ? "No se puede eliminar el médico: tiene 1 cita registrada."
                     : $"No se puede eliminar el médico: tiene {citas} citas registradas.");
 
+            if (await db.Usuarios.AnyAsync(u => u.IdDoctor == id))
+                throw new ConflictoException("No se puede eliminar el médico: tiene una cuenta de acceso enlazada.");
+
             db.Doctores.Remove(doctor);
             await db.SaveChangesAsync();
         }
