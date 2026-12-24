@@ -1,5 +1,5 @@
 # Imagen del API para producción (Vercel la construye con vercel.json).
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY Hospital_Database.csproj .
 RUN dotnet restore
