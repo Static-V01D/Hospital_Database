@@ -7,7 +7,6 @@ using HospitalAPI.Data;
 using HospitalAPI.Services;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 // ============================================
 // CREACIÓN DEL BUILDER
@@ -58,18 +57,9 @@ builder.Services.AddScoped<PanelService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 🔹 Configurar conexión a PostgreSQL (Supabase) usando Entity Framework
-//
-// appsettings.json contiene solo los datos NO secretos (host, puerto, usuario).
-// La contraseña de la base de datos nunca se guarda en el repositorio; se lee de:
-//   - user-secrets (desarrollo):  dotnet user-secrets set "Supabase:DbPassword" "<contraseña>"
-//   - variable de entorno:        Supabase__DbPassword=<contraseña>
-// También se puede sobrescribir toda la cadena con ConnectionStrings__DefaultConnection.
-var connectionString = BuildConnectionString(builder.Configuration);
-
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(connectionString)
-);
+// 🔹 Conexión a PostgreSQL (Supabase); ver Data/Conexion.cs
+var connectionString = Conexion.Api(builder.Configuration);
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 
 // 🔹 CORS: solo los orígenes de Cors:Origenes. En producción la lista está vacía
 //    porque el frontend y el API comparten dominio.
@@ -146,32 +136,6 @@ app.MapGet("/api/health", async (ApplicationDbContext db, ILogger<Program> logge
 // ============================================
 
 app.Run();
-
-// ============================================
-// HELPERS
-// ============================================
-
-static string BuildConnectionString(IConfiguration config)
-{
-    var baseConnection = config.GetConnectionString("DefaultConnection");
-    if (string.IsNullOrWhiteSpace(baseConnection))
-        throw new InvalidOperationException(
-            "Falta ConnectionStrings:DefaultConnection en la configuración.");
-
-    var csb = new NpgsqlConnectionStringBuilder(baseConnection);
-
-    var password = config["Supabase:DbPassword"];
-    if (!string.IsNullOrWhiteSpace(password))
-        csb.Password = password;
-
-    if (string.IsNullOrEmpty(csb.Password))
-        throw new InvalidOperationException(
-            "Falta la contraseña de la base de datos de Supabase. Configúrela con:\n" +
-            "  dotnet user-secrets set \"Supabase:DbPassword\" \"<contraseña>\"\n" +
-            "o con la variable de entorno Supabase__DbPassword.");
-
-    return csb.ConnectionString;
-}
 
 // Permite que el proyecto de pruebas arranque la API en memoria
 // (WebApplicationFactory<Program>).

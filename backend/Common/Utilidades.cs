@@ -137,12 +137,19 @@ namespace HospitalAPI.Common
             value is null || (value is DateTime fecha && fecha.Year >= AnioMinimo && fecha.Year <= AnioMaximo);
     }
 
-    /// <summary>Hora del día, sin segundos.</summary>
+    /// <summary>Horas en que la clínica da citas. La base de datos aplica el mismo límite (migración 002).</summary>
+    public static class HorarioClinica
+    {
+        public static readonly TimeSpan Apertura = new(6, 0, 0);
+        public static readonly TimeSpan Cierre = new(22, 0, 0);
+    }
+
+    /// <summary>Hora de cita: dentro del horario de la clínica y sin segundos.</summary>
     public class HoraDelDiaAttribute : ValidationAttribute
     {
-        public HoraDelDiaAttribute() => ErrorMessage = "Indique una hora válida.";
+        public HoraDelDiaAttribute() => ErrorMessage = "Indique una hora entre las 6:00 a. m. y las 10:00 p. m.";
 
         public override bool IsValid(object? value) =>
-            value is null || (value is TimeSpan hora && hora >= TimeSpan.Zero && hora < TimeSpan.FromDays(1) && hora.Seconds == 0 && hora.Milliseconds == 0);
+            value is null || (value is TimeSpan hora && hora >= HorarioClinica.Apertura && hora < HorarioClinica.Cierre && hora.Seconds == 0 && hora.Milliseconds == 0);
     }
 }

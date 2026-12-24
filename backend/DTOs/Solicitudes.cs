@@ -10,7 +10,7 @@ namespace HospitalAPI.DTOs
     // campos. Cualquier otro que venga en el JSON (ids, objetos anidados) se
     // ignora. El id del registro siempre es el de la ruta.
     //
-    // Los límites de longitud son los de las columnas (init.sql) o, en los
+    // Los límites de longitud son los de las columnas (database/migrations) o, en los
     // textos libres, los de los formularios del frontend.
 
     public class EspecialidadRequest

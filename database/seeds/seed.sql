@@ -9,7 +9,7 @@
 -- (desde 45 días atrás hasta 21 días adelante), así el panel siempre tiene
 -- citas "de hoy", pasadas y próximas.
 --
--- Ejecutar UNA sola vez sobre tablas vacías (después de schema/init.sql).
+-- Ejecutar UNA sola vez sobre tablas vacías (después de migrations/001_esquema_inicial.sql).
 -- Para empezar de cero antes de volver a ejecutarlo:
 --   truncate public.consulta, public.cita, public.doctor,
 --            public.paciente, public.especialidad restart identity;

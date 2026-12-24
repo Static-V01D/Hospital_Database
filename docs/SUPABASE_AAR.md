@@ -11,7 +11,7 @@ El siguiente paso está en [HARDENING_PLAN.md](HARDENING_PLAN.md), que lleva el 
 | `9b63886` | Clínica renombrada a NOVAMED, logo y favicon nuevos. |
 
 - **Backend:** `MySql.EntityFrameworkCore` → `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11. `Program.cs` arma la cadena de conexión y añade `GET /api/health`. El contrato JSON no cambió.
-- **Base de datos:** proyecto Supabase `Hospital_Database` (ref `tlwxeoegldvwluwwqgmb`, us-east-1, plan gratuito, organización Flowtech). Esquema en `database/schema/init.sql`, aplicado como migración `init_hospital_schema`.
+- **Base de datos:** proyecto Supabase `Hospital_Database` (ref `tlwxeoegldvwluwwqgmb`, us-east-1, plan gratuito, organización Flowtech). Esquema en `database/migrations/001_esquema_inicial.sql`, aplicado como migración `init_hospital_schema`.
 - **Datos de prueba:** `database/seeds/seed.sql`, ya cargado: 10 especialidades, 18 doctores, 60 pacientes, 204 citas (1 oct – 5 dic 2026), 125 consultas. Todo ficticio.
 - **Frontend:** solo cambió el nombre y el logo (`Logo` en `src/icons.jsx`, `public/favicon.svg`). El logo usa `--brand` (`#0b6b74`), igual que los botones.
 

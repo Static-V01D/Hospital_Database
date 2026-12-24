@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -10,6 +10,11 @@
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
+  </ItemGroup>
+
+  <!-- Certificado raíz público de Supabase, para comprobar la identidad del servidor (SSL Mode=VerifyFull). -->
+  <ItemGroup>
+    <Content Include="certs\supabase-ca.crt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

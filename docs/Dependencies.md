@@ -34,7 +34,7 @@ Run the frontend with `npm run dev` in `frontend/`.
 
 The database is PostgreSQL hosted on Supabase (project `Hospital_Database`); nothing needs to be installed locally.
 
-- Schema: `database/schema/init.sql` (already applied to the Supabase project).
+- Schema: `database/migrations/001_esquema_inicial.sql` (already applied to the Supabase project).
 - Test data: `database/seeds/seed.sql` (already loaded; run it only on empty tables).
 - Both can be re-run from the Supabase SQL Editor on a fresh project.
 

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HospitalAPI.Mantenimiento</RootNamespace>
+    <!-- El mismo almacén de secretos que el backend. -->
+    <UserSecretsId>dceeb7ed-cccc-4c4d-921f-e309f0eab81b</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\backend\Hospital_Database.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\database\migrations\*.sql" Link="migrations\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

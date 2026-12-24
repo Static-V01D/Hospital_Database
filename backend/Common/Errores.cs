@@ -88,7 +88,16 @@ namespace HospitalAPI.Common
                 PostgresErrorCodes.ForeignKeyViolation =>
                     Problema(409, "Conflicto", "La operación choca con registros relacionados."),
                 PostgresErrorCodes.UniqueViolation =>
-                    Problema(409, "Conflicto", "Ya existe un registro con esos datos."),
+                    Problema(409, "Conflicto", pg.ConstraintName switch
+                    {
+                        "cita_doctor_horario_key" => "El médico ya tiene una cita en esa fecha y hora.",
+                        "cita_paciente_horario_key" => "El paciente ya tiene otra cita en esa fecha y hora.",
+                        "consulta_id_cita_key" => "Esta cita ya tiene una consulta registrada.",
+                        "especialidad_nombre_key" => "Ya existe una especialidad con ese nombre.",
+                        "usuario_correo_key" => "Ya existe una cuenta con ese correo.",
+                        "usuario_id_doctor_key" => "Ese médico ya está enlazado a otra cuenta.",
+                        _ => "Ya existe un registro con esos datos.",
+                    }),
                 PostgresErrorCodes.NotNullViolation or PostgresErrorCodes.CheckViolation or PostgresErrorCodes.StringDataRightTruncation =>
                     Problema(400, RespuestasDeError.TituloDatosInvalidos, "Algún dato falta o no tiene un valor permitido."),
                 PostgresErrorCodes.CharacterNotInRepertoire =>

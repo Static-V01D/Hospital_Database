@@ -23,11 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\backend\Hospital_Database.csproj" />
-  </ItemGroup>
-
-  <!-- El mismo script que crea el esquema real se usa para crear el esquema de pruebas. -->
-  <ItemGroup>
-    <Content Include="..\database\schema\init.sql" Link="init.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Las pruebas crean su esquema con las mismas migraciones que la base real. -->
+    <ProjectReference Include="..\tools\Mantenimiento\Mantenimiento.csproj" />
   </ItemGroup>
 
 </Project>

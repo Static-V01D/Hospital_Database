@@ -1,8 +1,14 @@
+using System.Data.Common;
 using HospitalAPI.Data;
+using HospitalAPI.Mantenimiento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
@@ -30,45 +36,58 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Limites:PeticionesPorMinuto", "100000");
         builder.UseSetting("Limites:EscriturasPorMinuto", "100000");
 
+        // La API de las pruebas trabaja con los permisos de hospital_api, los
+        // mismos que tendrá en producción.
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+            services.AddDbContext<ApplicationDbContext>((sp, options) => options
+                .UseNpgsql(Conexion.Administrador(sp.GetRequiredService<IConfiguration>()))
+                .AddInterceptors(new ComoRolDelApi()));
+        });
+
         // Varias pruebas provocan errores a propósito; sin esto la salida se
         // llena de trazas esperadas. Cada fallo de prueba ya muestra el cuerpo
         // de la respuesta.
         builder.ConfigureLogging(logging => logging.ClearProviders());
     }
 
+    /// <summary>Conexión del dueño de la base, para preparar el esquema y mirar lo que el API no puede ver.</summary>
+    public async Task<NpgsqlConnection> AbrirComoDueno()
+    {
+        var conexion = new NpgsqlConnection(Conexion.Administrador(Services.GetRequiredService<IConfiguration>()));
+        await conexion.OpenAsync();
+        await conexion.Ejecutar($"set search_path to {TestSchema}");
+        return conexion;
+    }
+
     public async Task InitializeAsync()
     {
-        using var scope = Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
         // Seguro: si la API no quedó apuntando al esquema de pruebas, no se ejecuta nada.
-        if (db.Model.GetDefaultSchema() != TestSchema)
-            throw new InvalidOperationException(
-                $"La API no está usando el esquema '{TestSchema}'. Se cancelan las pruebas para no tocar datos reales.");
-
-        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "init.sql"));
-
-        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        await connection.OpenAsync();
-        await using var tx = await connection.BeginTransactionAsync();
-
-        await using (var reset = new NpgsqlCommand(
-            $"drop schema if exists {TestSchema} cascade; create schema {TestSchema}; set local search_path to {TestSchema};",
-            connection, tx))
+        using (var scope = Services.CreateScope())
         {
-            await reset.ExecuteNonQueryAsync();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            if (db.Model.GetDefaultSchema() != TestSchema)
+                throw new InvalidOperationException(
+                    $"La API no está usando el esquema '{TestSchema}'. Se cancelan las pruebas para no tocar datos reales.");
         }
 
-        await using (var create = new NpgsqlCommand(script, connection, tx))
-        {
-            await create.ExecuteNonQueryAsync();
-        }
-
-        await tx.CommitAsync();
-        await connection.CloseAsync();
+        await using var conexion = await AbrirComoDueno();
+        await conexion.Ejecutar($"drop schema if exists {TestSchema} cascade; create schema {TestSchema};");
+        await Migrador.Aplicar(conexion, TestSchema);
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+}
+
+/// <summary>Cambia al rol hospital_api en cada conexión (Npgsql lo restablece al devolverla al pool).</summary>
+public class ComoRolDelApi : DbConnectionInterceptor
+{
+    public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default) =>
+        await ((NpgsqlConnection)connection).Ejecutar("set role hospital_api");
+
+    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData) =>
+        ((NpgsqlConnection)connection).Ejecutar("set role hospital_api").GetAwaiter().GetResult();
 }
 
 // Todas las clases de prueba comparten una sola API y un solo esquema, y
