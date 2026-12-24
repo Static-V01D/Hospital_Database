@@ -114,7 +114,7 @@ function validate(form, { pacientesById, doctoresById, citas, editingId, quarter
   else if (!doctoresById[form.idDoctor]) e.idDoctor = 'El médico seleccionado no existe.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.fecha)) e.fecha = 'Indique una fecha válida.'
   if (!/^\d{2}:\d{2}$/.test(hhmm(form.hora))) e.hora = 'Indique una hora válida.'
-  else if (hhmm(form.hora) < OPENS || hhmm(form.hora) > CLOSES) e.hora = `Las citas son entre las ${fmtTime(OPENS)} y las ${fmtTime(CLOSES)}.`
+  else if (hhmm(form.hora) < OPENS || hhmm(form.hora) >= CLOSES) e.hora = `Las citas empiezan entre las ${fmtTime(OPENS)} y antes de las ${fmtTime(CLOSES)}.`
   else if (quarterHour && Number(hhmm(form.hora).slice(3)) % 15) e.hora = QUARTER_HOUR_MSG
   if (!form.motivo.trim()) e.motivo = 'Describa el motivo de la cita.'
 
