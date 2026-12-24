@@ -1,5 +1,5 @@
 // Pacientes — directorio de pacientes con búsqueda, filtro rápido, ficha con historial de citas,
-// alta de pacientes y eliminación. El backend no admite edición (no hay PUT), por eso no hay botón de editar.
+// alta, edición y eliminación de pacientes.
 // Estado de cita: Atendida (tiene consulta) · Sin registrar (pasada sin consulta) · Hoy · Programada.
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { api, dateOnly, fmtDate, fmtPhone, fmtTime, fullName, age, todayISO } from '../api.js'
@@ -76,6 +76,7 @@ export default function Patients({ query, navigate }) {
   const [detailId, setDetailId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [creating, setCreating] = useState(() => query.get('nuevo') === '1')
+  const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState({})
 
@@ -85,6 +86,7 @@ export default function Patients({ query, navigate }) {
   if (qs !== seenQs) {
     setSeenQs(qs)
     if (query.get('nuevo') === '1') {
+      setEditingId(null)
       setForm(EMPTY_FORM)
       setErrors({})
       setCreating(true)
@@ -140,12 +142,26 @@ export default function Patients({ query, navigate }) {
 
   // ---------- actions ----------
   const openCreate = () => {
+    setEditingId(null)
     setForm(EMPTY_FORM)
     setErrors({})
     setCreating(true)
   }
-  const closeCreate = useCallback(() => {
+  const openEdit = (p) => {
+    setForm({
+      nombre: p.nombre ?? '',
+      apellido: p.apellido ?? '',
+      fechaNacimiento: dateOnly(p.fechaNacimiento),
+      telefono: p.telefono ? showPhone(p.telefono) : '',
+      email: p.email ?? '',
+    })
+    setErrors({})
+    setDetailId(null)
+    setEditingId(p.idPaciente)
+  }
+  const closeForm = useCallback(() => {
     setCreating(false)
+    setEditingId(null)
     if (query.get('nuevo')) navigate('pacientes')
   }, [query, navigate])
   // Al cerrar la ficha abierta desde el botón del nombre, el foco vuelve a ese botón (no al inicio de la página).
@@ -167,13 +183,15 @@ export default function Patients({ query, navigate }) {
     setFilter('todos')
   }
 
+  const editing = editingId != null
+
   const setField = (key) => (e) => {
     const value = e.target.value
     setForm((f) => ({ ...f, [key]: value }))
     if (errors[key]) setErrors((er) => ({ ...er, [key]: undefined }))
   }
 
-  const submitCreate = async () => {
+  const submitForm = async () => {
     const errs = validate(form, today)
     setErrors(errs)
     if (Object.keys(errs).length) throw new Error('Revise los campos marcados antes de continuar.')
@@ -184,9 +202,10 @@ export default function Patients({ query, navigate }) {
       telefono: phone10(form.telefono),
       email: form.email.trim(),
     }
-    await api.create('pacientes', body)
-    toast(`Paciente registrado: ${body.nombre} ${body.apellido}`, 'success')
-    closeCreate()
+    if (editing) await api.update('pacientes', editingId, body)
+    else await api.create('pacientes', body)
+    toast(`${editing ? 'Datos actualizados' : 'Paciente registrado'}: ${body.nombre} ${body.apellido}`, 'success')
+    closeForm()
     reload()
   }
 
@@ -198,16 +217,8 @@ export default function Patients({ query, navigate }) {
       toast(`Se eliminó la ficha de ${fullName(p)}.`, 'success')
       reload()
     } catch (e) {
-      // Atribuir el fallo a las citas sólo si el servidor lo rechazó como conflicto; si no, mostrar la causa real
-      // (sin conexión, error 500…). `status` lo adjunta api.js cuando la respuesta lo trae.
-      const n = stats[p.idPaciente]?.citas.length ?? 0
-      const conflict = e?.status === 409 || e?.status === 400
-      toast(
-        conflict && n
-          ? `No se pudo eliminar a ${fullName(p)}: tiene ${plural(n, 'cita registrada', 'citas registradas')}.`
-          : `No se pudo eliminar el paciente. ${e?.message || ''}`.trim(),
-        'error',
-      )
+      // El servidor explica el motivo (por ejemplo, cuántas citas tiene).
+      toast(e?.message || 'No se pudo eliminar el paciente', 'error')
     } finally {
       setDeletingId(null)
     }
@@ -360,6 +371,7 @@ export default function Patients({ query, navigate }) {
                 actions={(p) => (
                   <>
                     <IconButton icon="calendar" label="Agendar cita" onClick={() => schedule(p)} />
+                    <IconButton icon="edit" label="Editar paciente" onClick={() => openEdit(p)} />
                     <IconButton icon="trash" label="Eliminar paciente" danger onClick={() => setDeletingId(p.idPaciente)} />
                   </>
                 )}
@@ -389,6 +401,7 @@ export default function Patients({ query, navigate }) {
             >
               Eliminar
             </Button>
+            <Button icon="edit" onClick={() => openEdit(detail)}>Editar</Button>
             <Button variant="primary" icon="calendar" onClick={() => schedule(detail)}>Agendar cita</Button>
           </>
         )}
@@ -477,15 +490,15 @@ export default function Patients({ query, navigate }) {
         )}
       </Modal>
 
-      {/* Registrar paciente — sin restricciones nativas (required, type="email", min/max): el navegador bloquearía
+      {/* Registrar o editar paciente — sin restricciones nativas (required, type="email", min/max): el navegador bloquearía
           el envío con su propio aviso y validate() no mostraría los mensajes en español junto a cada campo. */}
       <FormModal
-        open={creating}
-        onClose={closeCreate}
-        title="Registrar paciente"
+        open={creating || editing}
+        onClose={closeForm}
+        title={editing ? 'Editar paciente' : 'Registrar paciente'}
         subtitle="Los campos marcados con * son obligatorios."
-        submitLabel="Registrar paciente"
-        onSubmit={submitCreate}
+        submitLabel={editing ? 'Guardar cambios' : 'Registrar paciente'}
+        onSubmit={submitForm}
       >
         <div className="form-row">
           <Field label="Nombre" required error={errors.nombre}>
@@ -565,7 +578,7 @@ export default function Patients({ query, navigate }) {
         title={deleting ? `¿Eliminar a ${fullName(deleting)}?` : ''}
         message={
           deletingCitas
-            ? `Este paciente tiene ${plural(deletingCitas, 'cita', 'citas')} en su historial. Es posible que el sistema no permita eliminarlo mientras tenga citas asociadas. Esta acción no se puede deshacer.`
+            ? `Este paciente tiene ${plural(deletingCitas, 'cita', 'citas')} en su historial. No se puede eliminar mientras tenga citas asociadas.`
             : 'Se eliminará permanentemente su ficha y datos de contacto. Esta acción no se puede deshacer.'
         }
         confirmLabel="Eliminar paciente"

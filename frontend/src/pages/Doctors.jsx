@@ -95,10 +95,6 @@ function whenLabel(cita, now) {
 const lastLabel = (cita, now) =>
   dateOnly(cita.fecha) === now.date ? `hoy, ${fmtTime(cita.hora)}` : fmtDate(cita.fecha)
 
-// FK / reference conflict from the API (409, SQL "REFERENCE constraint", EF "saving the entity changes").
-const CONFLICT_RE = /\b409\b|conflict|conflicto|reference|foreign key|\bFK|constraint|entity changes/i
-const isConflictError = (e) => CONFLICT_RE.test(e?.message || '')
-
 const opensFromQuery = (query) => query.get('nuevo') === '1' || query.get('nueva') === '1'
 const blankForm = (idEspecialidad = '') => ({ id: null, label: '', nombre: '', apellido: '', idEspecialidad: idEspecialidad || '' })
 const BLANK = blankForm()
@@ -336,14 +332,8 @@ export default function Doctors({ query, navigate }) {
       toast(`${fullName(d)} se eliminó del cuerpo médico`, 'success')
       reload()
     } catch (e) {
-      // Only blame linked citas when the server actually reports a reference conflict;
-      // network drops, 404s and other 5xx keep their own message.
-      toast(
-        isConflictError(e)
-          ? `No se pudo eliminar a ${fullName(d)}: tiene citas asociadas. Reasígnelas o elimínelas primero.`
-          : e?.message || 'No se pudo eliminar al médico',
-        'error',
-      )
+      // The server explains why (for example, how many citas the doctor has).
+      toast(e?.message || 'No se pudo eliminar al médico', 'error')
     } finally {
       setDeleting(null)
     }

@@ -1,85 +1,45 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using HospitalAPI.Data;
-using HospitalAPI.Models;
+using HospitalAPI.Common;
 using HospitalAPI.DTOs;
+using HospitalAPI.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalAPI.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class EspecialidadesController : ControllerBase
+    public class EspecialidadesController(EspecialidadService servicio) : ControllerBase
     {
-        private readonly ApplicationDbContext _context;
-
-        public EspecialidadesController(ApplicationDbContext context)
-        {
-            _context = context;
-        }
-
-        private EspecialidadDTO MapToEspecialidadDTO(Especialidad especialidad)
-        {
-            if (especialidad == null) return null;
-
-            return new EspecialidadDTO
-            {
-                IdEspecialidad = especialidad.IdEspecialidad,
-                Nombre = especialidad.Nombre
-            };
-        }
-
-        // GET: api/especialidades
+        // GET: api/especialidades?pagina=1&tamano=50
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<EspecialidadDTO>>> GetEspecialidades()
-        {
-            var especialidades = await _context.Especialidades.ToListAsync();
-            return especialidades.Select(MapToEspecialidadDTO).ToList();
-        }
+        public async Task<ActionResult<IEnumerable<EspecialidadDTO>>> GetEspecialidades([FromQuery] PaginacionQuery paginacion) =>
+            this.Lista(await servicio.Listar(paginacion));
 
         // GET: api/especialidades/1
-        [HttpGet("{id}")]
-        public async Task<ActionResult<EspecialidadDTO>> GetEspecialidad(int id)
-        {
-            var especialidad = await _context.Especialidades
-                                             .FirstOrDefaultAsync(e => e.IdEspecialidad == id);
-
-            if (especialidad == null)
-                return NotFound();
-
-            return MapToEspecialidadDTO(especialidad);
-        }
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<EspecialidadDTO>> GetEspecialidad(int id) =>
+            await servicio.Obtener(id);
 
         // POST: api/especialidades
         [HttpPost]
-        public async Task<ActionResult<EspecialidadDTO>> PostEspecialidad(Especialidad especialidad)
+        public async Task<ActionResult<EspecialidadDTO>> PostEspecialidad(EspecialidadRequest request)
         {
-            _context.Especialidades.Add(especialidad);
-            await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetEspecialidad), new { id = especialidad.IdEspecialidad }, MapToEspecialidadDTO(especialidad));
+            var creada = await servicio.Crear(request);
+            return CreatedAtAction(nameof(GetEspecialidad), new { id = creada.IdEspecialidad }, creada);
         }
 
         // PUT: api/especialidades/1
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutEspecialidad(int id, Especialidad especialidad)
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> PutEspecialidad(int id, EspecialidadRequest request)
         {
-            if (id != especialidad.IdEspecialidad)
-                return BadRequest();
-
-            _context.Entry(especialidad).State = EntityState.Modified;
-            await _context.SaveChangesAsync();
+            await servicio.Actualizar(id, request);
             return NoContent();
         }
 
         // DELETE: api/especialidades/1
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteEspecialidad(int id)
         {
-            var especialidad = await _context.Especialidades.FindAsync(id);
-            if (especialidad == null)
-                return NotFound();
-
-            _context.Especialidades.Remove(especialidad);
-            await _context.SaveChangesAsync();
+            await servicio.Borrar(id);
             return NoContent();
         }
     }

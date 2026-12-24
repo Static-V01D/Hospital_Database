@@ -1,6 +1,6 @@
 # Plan de reestructuración, hardening y autenticación — NOVAMED
 
-Estado: fase 0 terminada (2026-11-15); fases 1 a 4 pendientes. Punto de partida: [SUPABASE_AAR.md](SUPABASE_AAR.md).
+Estado: fases 0 (2026-11-15) y 1 (2026-12-24) terminadas; fases 2 a 4 pendientes. Punto de partida: [SUPABASE_AAR.md](SUPABASE_AAR.md).
 
 ## Objetivo
 
@@ -13,7 +13,7 @@ Que NOVAMED sea más eficaz (respuestas rápidas, errores claros, código manten
 | Fase | Qué resuelve | Tamaño | Depende de | Estado |
 |---|---|---|---|---|
 | 0. Red de seguridad | Pruebas automatizadas y CI para poder cambiar sin romper | Pequeño | — | Hecha |
-| 1. Reestructuración del backend | Validación, errores claros, capas, paginación | Grande | 0 | Pendiente |
+| 1. Reestructuración del backend | Validación, errores claros, capas, paginación | Grande | 0 | Hecha |
 | 2. Hardening del API y del frontend | Cabeceras, HTTPS, límites, sin fugas, sin modo demo en producción | Mediano | 1 | Pendiente |
 | 3. Hardening de la base de datos | Mínimo privilegio, restricciones, auditoría, migraciones | Mediano | 1 | Pendiente |
 | 4. Inicio de sesión y permisos | Autenticación, roles, sesión en el frontend | Grande | 1, 2, 3 | Pendiente |
@@ -32,9 +32,16 @@ Cada fase termina con las pruebas en verde y un commit propio. Las fases 2 y 3 s
 
 Cómo correr las pruebas en local: `dotnet test backend.Tests` (usa la contraseña de user-secrets y tarda unos 20 segundos). El backend no puede estar corriendo a la vez, porque bloquea los archivos compilados.
 
-Pendiente de comprobar: el workflow no se ha ejecutado todavía en GitHub; corre por primera vez al subir estos cambios.
+El workflow corrió por primera vez el 2026-11-15 sobre el commit `1dabb8f` y pasó completo (backend y frontend).
 
-## Fase 1 — Reestructuración del backend
+## Fase 1 — Reestructuración del backend (hecha)
+
+Resultado: 83 pruebas en verde y contrato documentado en [api-design.md](api-design.md). Diferencias con lo planeado:
+
+- **Paginación opcional.** El cuerpo sigue siendo un arreglo y el total va en `X-Total-Count`, así que el contrato no se rompió. El panel ya usa una sola petición de resumen, pero las páginas de listado aún descargan la lista completa, porque buscan y calculan sus totales en el navegador.
+- **Doble reserva.** El servidor la comprueba antes de guardar; dos peticiones exactamente simultáneas todavía podrían colarse. Lo cierra la restricción `unique` de la fase 3.
+
+Lo que sigue es el plan original de la fase.
 
 El problema de fondo: los controladores reciben y devuelven las entidades de EF, hablan directo con el `DbContext` y no validan nada.
 
@@ -59,7 +66,7 @@ Hecho cuando: ninguna operación inválida devuelve 500, el panel carga con una 
 3. **CORS por configuración**, no fijo en el código: orígenes permitidos por entorno, solo los métodos y cabeceras que se usan.
 4. **Límite de peticiones** con el `RateLimiter` integrado de .NET 8: general por IP y más estricto en escrituras.
 5. **Límites de tamaño** de cuerpo y de página (tope al `tamano` de la paginación).
-6. **Sin fugas de información:** `/api/health` deja de devolver el mensaje de la excepción; Swagger y la página de excepciones solo en desarrollo (ya es así, se añade una prueba que lo garantice); cabecera `Server` oculta.
+6. **Sin fugas de información:** `/api/health` ya no devuelve el mensaje de la excepción (hecho en la fase 1); Swagger y la página de excepciones solo en desarrollo (ya es así, se añade una prueba que lo garantice); cabecera `Server` oculta.
 7. **Registros sin datos de pacientes:** el SQL de EF pasa a nivel `Warning` fuera de desarrollo y `EnableSensitiveDataLogging` queda prohibido; registro estructurado de cada escritura con quién, qué recurso y qué id, sin el contenido clínico.
 8. **Modo demostración solo en desarrollo:** en el build de producción, si el backend no responde se muestra un error, nunca pacientes inventados. Se controla con una variable `VITE_DEMO`.
 9. **`AllowedHosts`** con los dominios reales en vez de `*`.

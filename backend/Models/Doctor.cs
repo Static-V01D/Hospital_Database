@@ -12,10 +12,10 @@ namespace HospitalAPI.Models
         public int IdDoctor { get; set; }
 
         [Column("nombre")]
-        public string Nombre { get; set; }
+        public string Nombre { get; set; } = "";
 
         [Column("apellido")]
-        public string Apellido { get; set; }
+        public string Apellido { get; set; } = "";
 
         [Column("id_especialidad")]
         public int IdEspecialidad { get; set; }

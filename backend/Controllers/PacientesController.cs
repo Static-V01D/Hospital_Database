@@ -1,88 +1,45 @@
-using Microsoft.AspNetCore.Mvc;
-using HospitalAPI.Data;
-using HospitalAPI.Models;
+using HospitalAPI.Common;
 using HospitalAPI.DTOs;
-using Microsoft.EntityFrameworkCore;
+using HospitalAPI.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalAPI.Controllers
 {
-    [ApiController]
     [Route("api/[controller]")]
-    public class PacientesController : ControllerBase
+    [ApiController]
+    public class PacientesController(PacienteService servicio) : ControllerBase
     {
-        private readonly ApplicationDbContext _context;
-
-        public PacientesController(ApplicationDbContext context)
-        {
-            _context = context;
-        }
-
-        private PacienteDTO MapToPacienteDTO(Paciente paciente)
-        {
-            if (paciente == null) return null;
-
-            return new PacienteDTO
-            {
-                IdPaciente = paciente.IdPaciente,
-                Nombre = paciente.Nombre,
-                Apellido = paciente.Apellido,
-                FechaNacimiento = paciente.FechaNacimiento,
-                Telefono = paciente.Telefono,
-                Email = paciente.Email
-            };
-        }
-
-        // ============================================
-        // GET: api/pacientes
-        // Obtiene todos los pacientes
-        // ============================================
+        // GET: api/pacientes?buscar=rivera&pagina=1&tamano=50
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<PacienteDTO>>> GetPacientes()
-        {
-            var pacientes = await _context.Pacientes.ToListAsync();
-            return pacientes.Select(MapToPacienteDTO).ToList();
-        }
+        public async Task<ActionResult<IEnumerable<PacienteDTO>>> GetPacientes([FromQuery] string? buscar, [FromQuery] PaginacionQuery paginacion) =>
+            this.Lista(await servicio.Listar(buscar, paginacion));
 
-        // ============================================
-        // GET: api/pacientes/{id}
-        // ============================================
-        [HttpGet("{id}")]
-        public async Task<ActionResult<PacienteDTO>> GetPaciente(int id)
-        {
-            var paciente = await _context.Pacientes.FindAsync(id);
+        // GET: api/pacientes/1
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<PacienteDTO>> GetPaciente(int id) =>
+            await servicio.Obtener(id);
 
-            if (paciente == null)
-                return NotFound();
-
-            return MapToPacienteDTO(paciente);
-        }
-
-        // ============================================
         // POST: api/pacientes
-        // ============================================
         [HttpPost]
-        public async Task<ActionResult<PacienteDTO>> CreatePaciente(Paciente paciente)
+        public async Task<ActionResult<PacienteDTO>> CreatePaciente(PacienteRequest request)
         {
-            _context.Pacientes.Add(paciente);
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(nameof(GetPaciente), new { id = paciente.IdPaciente }, MapToPacienteDTO(paciente));
+            var creado = await servicio.Crear(request);
+            return CreatedAtAction(nameof(GetPaciente), new { id = creado.IdPaciente }, creado);
         }
 
-        // ============================================
-        // DELETE: api/pacientes/{id}
-        // ============================================
-        [HttpDelete("{id}")]
+        // PUT: api/pacientes/1
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> PutPaciente(int id, PacienteRequest request)
+        {
+            await servicio.Actualizar(id, request);
+            return NoContent();
+        }
+
+        // DELETE: api/pacientes/1
+        [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeletePaciente(int id)
         {
-            var paciente = await _context.Pacientes.FindAsync(id);
-
-            if (paciente == null)
-                return NotFound();
-
-            _context.Pacientes.Remove(paciente);
-            await _context.SaveChangesAsync();
-
+            await servicio.Borrar(id);
             return NoContent();
         }
     }

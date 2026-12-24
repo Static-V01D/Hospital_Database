@@ -24,7 +24,7 @@ namespace HospitalAPI.Models
         public TimeSpan Hora { get; set; }
 
         [Column("motivo")]
-        public string Motivo { get; set; }
+        public string? Motivo { get; set; }
 
         // Relaciones
         [ForeignKey("IdPaciente")]

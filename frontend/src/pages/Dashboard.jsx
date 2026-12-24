@@ -1,32 +1,22 @@
 // Panel general — daily overview for the front desk: key counts, today's agenda
 // (or the next appointments when today is free), workload per specialty and the
-// latest recorded consultations. Read-only page; all joins are done client-side.
+// latest recorded consultations. Read-only page; the server computes everything in
+// one request (GET /api/Panel/resumen).
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../icons.jsx'
-import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Person, StatCard, byId, useData } from '../components/ui.jsx'
+import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Person, StatCard, usePanel } from '../components/ui.jsx'
 import { dateOnly, fmtDate, fmtTime, fullName, todayISO } from '../api.js'
 
-const RESOURCES = ['citas', 'pacientes', 'doctores', 'especialidades', 'consultas']
 const MAX_SPECIALTIES = 6
-const MAX_UPCOMING = 5
-const MAX_RECENT = 4
 
 // ---------------- helpers ----------------
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
-const sortKey = (c) => `${dateOnly(c.fecha)}T${c.hora || ''}`
 
 function greetingFor(hour) {
   if (hour >= 5 && hour < 12) return 'Buenos días'
   if (hour >= 12 && hour < 19) return 'Buenas tardes'
   return 'Buenas noches'
-}
-
-function addDaysISO(iso, n) {
-  const [y, m, d] = iso.split('-').map(Number)
-  const dt = new Date(y, m - 1, d + n)
-  const pad = (v) => String(v).padStart(2, '0')
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
 }
 
 // Shared appointment-status rule (same as the Citas page).
@@ -143,12 +133,12 @@ const footSkeleton = <span className="skeleton" style={{ display: 'block', width
 
 // ---------------- page ----------------
 export default function Dashboard({ navigate }) {
-  const { data, loading, error, reload } = useData(RESOURCES)
   // Kept in state so render stays pure. It is refreshed every minute and when
   // the tab regains focus, so a screen left open overnight rolls over to the
   // new day and the greeting follows the time of day.
   const [clock, setClock] = useState(() => ({ today: todayISO(), hour: new Date().getHours() }))
   const { today } = clock
+  const { data, loading, error, reload } = usePanel(today)
 
   useEffect(() => {
     const tick = () => {
@@ -169,80 +159,21 @@ export default function Dashboard({ navigate }) {
   }, [])
 
   const view = useMemo(() => {
-    const citas = data.citas ?? []
-    const pacientes = data.pacientes ?? []
-    const doctores = data.doctores ?? []
-    const especialidades = data.especialidades ?? []
-    const consultas = data.consultas ?? []
-
-    const pacientesById = byId(pacientes, 'idPaciente')
-    const doctoresById = byId(doctores, 'idDoctor')
-    const citasById = byId(citas, 'idCita')
-    const attended = new Set(consultas.map((c) => c.idCita))
-    const weekEnd = addDaysISO(today, 7)
-
-    const decorate = (c) => ({
-      ...c,
-      paciente: pacientesById[c.idPaciente],
-      medico: doctoresById[c.idDoctor],
-      status: citaStatus(c, attended.has(c.idCita), today),
-    })
-
-    const sorted = [...citas].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
-    const todayCitas = sorted.filter((c) => dateOnly(c.fecha) === today).map(decorate)
-    const upcoming = sorted.filter((c) => dateOnly(c.fecha) > today).slice(0, MAX_UPCOMING).map(decorate)
-    const todayAttended = todayCitas.filter((c) => attended.has(c.idCita)).length
-
-    const nextWeek = citas.filter((c) => {
-      const f = dateOnly(c.fecha)
-      return f > today && f <= weekEnd
-    }).length
-    const activePatients = new Set(
-      citas.filter((c) => dateOnly(c.fecha) >= today && !attended.has(c.idCita)).map((c) => c.idPaciente),
-    ).size
-    const specialtiesInUse = new Set(doctores.map((d) => d.idEspecialidad).filter((id) => id != null)).size
-
-    // Workload per specialty: each cita counts toward its doctor's specialty.
-    const citasPorEsp = {}
-    const medicosPorEsp = {}
-    doctores.forEach((d) => {
-      medicosPorEsp[d.idEspecialidad] = (medicosPorEsp[d.idEspecialidad] || 0) + 1
-    })
-    citas.forEach((c) => {
-      const esp = doctoresById[c.idDoctor]?.idEspecialidad
-      if (esp != null) citasPorEsp[esp] = (citasPorEsp[esp] || 0) + 1
-    })
-    const load = especialidades
-      .map((e) => ({
-        id: e.idEspecialidad,
-        nombre: e.nombre,
-        citas: citasPorEsp[e.idEspecialidad] || 0,
-        medicos: medicosPorEsp[e.idEspecialidad] || 0,
-      }))
-      .sort((a, b) => b.citas - a.citas || a.nombre.localeCompare(b.nombre, 'es'))
-    const maxLoad = Math.max(0, ...load.map((x) => x.citas))
-
-    const recent = [...consultas]
-      .sort((a, b) => b.idConsulta - a.idConsulta)
-      .slice(0, MAX_RECENT)
-      .map((c) => {
-        const cita = citasById[c.idCita]
-        return { ...c, cita, paciente: cita ? pacientesById[cita.idPaciente] : undefined }
-      })
-
+    const decorate = (c) => ({ ...c, status: citaStatus(c, c.atendida, today) })
+    const load = data?.cargaPorEspecialidad ?? []
     return {
-      todayCitas,
-      upcoming,
-      todayAttended,
-      nextWeek,
-      weekEnd,
-      activePatients,
-      specialtiesInUse,
+      todayCitas: (data?.citasHoy ?? []).map(decorate),
+      upcoming: (data?.proximas ?? []).map(decorate),
+      todayAttended: (data?.citasHoy ?? []).filter((c) => c.atendida).length,
+      nextWeek: data?.citasProximos7Dias ?? 0,
+      weekEnd: data?.finSemana,
+      activePatients: data?.pacientesConCitaActiva ?? 0,
+      specialtiesInUse: data?.especialidadesEnUso ?? 0,
       load,
-      maxLoad,
-      recent,
-      totalPacientes: pacientes.length,
-      totalDoctores: doctores.length,
+      maxLoad: Math.max(0, ...load.map((x) => x.citas)),
+      recent: data?.consultasRecientes ?? [],
+      totalPacientes: data?.totalPacientes ?? 0,
+      totalDoctores: data?.totalDoctores ?? 0,
     }
   }, [data, today])
 
@@ -344,7 +275,7 @@ export default function Dashboard({ navigate }) {
           {shown.map((e) => {
             const pct = view.maxLoad ? Math.max(4, Math.round((e.citas / view.maxLoad) * 100)) : 0
             return (
-              <div key={e.id}>
+              <div key={e.idEspecialidad}>
                 <div className="row-between" style={{ marginBottom: 8 }}>
                   <div className="row" style={{ gap: 8, minWidth: 0 }}>
                     <span className="cell-main">{e.nombre}</span>
@@ -393,7 +324,7 @@ export default function Dashboard({ navigate }) {
             <div style={{ flex: 1, minWidth: 0 }} title={c.diagnostico}>
               <Person person={c.paciente} sub={c.diagnostico || 'Sin diagnóstico'} />
             </div>
-            <span className="cell-sub num" style={{ whiteSpace: 'nowrap' }}>{shortDate(c.cita?.fecha, today)}</span>
+            <span className="cell-sub num" style={{ whiteSpace: 'nowrap' }}>{shortDate(c.fecha, today)}</span>
           </div>
         ))}
       </div>

@@ -14,10 +14,10 @@ namespace HospitalAPI.Models
         public int IdCita { get; set; }
 
         [Column("diagnostico")]
-        public string Diagnostico { get; set; }
+        public string? Diagnostico { get; set; }
 
         [Column("observaciones")]
-        public string Observaciones { get; set; }
+        public string? Observaciones { get; set; }
 
         // Relación con Cita
         [ForeignKey("IdCita")]

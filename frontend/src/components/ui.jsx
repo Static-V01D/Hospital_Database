@@ -22,6 +22,24 @@ export function useData(keys) {
   return { ...state, reload: load }
 }
 
+// Dashboard summary for one day: const { data, loading, error, reload } = usePanel('2026-11-15')
+export function usePanel(hoy) {
+  const [state, setState] = useState({ data: null, loading: true, error: null })
+  const latest = useRef(0)
+  const load = useCallback(async () => {
+    const ticket = ++latest.current // an older, slower answer must not replace a newer one
+    setState((s) => ({ ...s, loading: true, error: null }))
+    try {
+      const data = await api.panel(hoy)
+      if (ticket === latest.current) setState({ data, loading: false, error: null })
+    } catch (e) {
+      if (ticket === latest.current) setState((s) => ({ ...s, loading: false, error: e.message || 'No se pudo cargar la información' }))
+    }
+  }, [hoy])
+  useEffect(() => { load() }, [load])
+  return { ...state, reload: load }
+}
+
 export const byId = (list = [], idField) => Object.fromEntries(list.map((x) => [x[idField], x]))
 
 // ---------------- toast ----------------

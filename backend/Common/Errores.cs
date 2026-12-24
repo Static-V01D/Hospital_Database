@@ -1,0 +1,157 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace HospitalAPI.Common
+{
+    // ============================================
+    // EXCEPCIONES DE NEGOCIO
+    // ============================================
+    // Los servicios las lanzan; el manejador global las convierte en una
+    // respuesta ProblemDetails con el código HTTP correspondiente.
+    //   400 → la petición en sí es inválida (formato, faltantes, referencias inexistentes)
+    //   404 → el recurso de la ruta no existe
+    //   409 → la petición es válida pero choca con los datos actuales
+
+    public abstract class ApiException : Exception
+    {
+        protected ApiException(int status, string title, string detail) : base(detail)
+        {
+            Status = status;
+            Title = title;
+        }
+
+        public int Status { get; }
+        public string Title { get; }
+    }
+
+    public class NoEncontradoException(string detail)
+        : ApiException(StatusCodes.Status404NotFound, "No encontrado", detail);
+
+    public class ConflictoException(string detail)
+        : ApiException(StatusCodes.Status409Conflict, "Conflicto", detail);
+
+    public class DatosInvalidosException : ApiException
+    {
+        public DatosInvalidosException(string campo, string mensaje)
+            : base(StatusCodes.Status400BadRequest, RespuestasDeError.TituloDatosInvalidos, mensaje)
+        {
+            Errores = new Dictionary<string, string[]> { [campo] = [mensaje] };
+        }
+
+        public IDictionary<string, string[]> Errores { get; }
+    }
+
+    // ============================================
+    // MANEJADOR GLOBAL
+    // ============================================
+    // Ninguna excepción llega al cliente como traza: todo sale como
+    // ProblemDetails. Los errores inesperados se registran en el log y el
+    // cliente solo recibe un mensaje genérico.
+
+    public class ManejadorGlobalDeErrores(ILogger<ManejadorGlobalDeErrores> logger) : IExceptionHandler
+    {
+        public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
+        {
+            var problema = Traducir(exception);
+
+            if (problema.Status >= 500)
+                logger.LogError(exception, "Error no controlado en {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+            else
+                logger.LogInformation("Petición rechazada ({Estado}) en {Metodo} {Ruta}: {Detalle}",
+                    problema.Status, context.Request.Method, context.Request.Path, problema.Detail);
+
+            context.Response.StatusCode = problema.Status!.Value;
+            await context.Response.WriteAsJsonAsync(problema, problema.GetType(), options: null,
+                contentType: "application/problem+json", cancellationToken);
+            return true;
+        }
+
+        private static ProblemDetails Traducir(Exception exception) => exception switch
+        {
+            DatosInvalidosException e => new ValidationProblemDetails(e.Errores)
+            {
+                Status = e.Status,
+                Title = e.Title,
+                Detail = e.Message,
+            },
+            ApiException e => Problema(e.Status, e.Title, e.Message),
+
+            // Respaldo por si dos peticiones simultáneas pasan las comprobaciones
+            // del servicio: la base de datos tiene la última palabra.
+            DbUpdateConcurrencyException => Problema(404, "No encontrado", "El registro ya no existe."),
+            PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } =>
+                Problema(400, RespuestasDeError.TituloDatosInvalidos, "El texto contiene caracteres no permitidos."),
+            DbUpdateException { InnerException: PostgresException pg } => pg.SqlState switch
+            {
+                PostgresErrorCodes.ForeignKeyViolation =>
+                    Problema(409, "Conflicto", "La operación choca con registros relacionados."),
+                PostgresErrorCodes.UniqueViolation =>
+                    Problema(409, "Conflicto", "Ya existe un registro con esos datos."),
+                PostgresErrorCodes.NotNullViolation or PostgresErrorCodes.CheckViolation or PostgresErrorCodes.StringDataRightTruncation =>
+                    Problema(400, RespuestasDeError.TituloDatosInvalidos, "Algún dato falta o no tiene un valor permitido."),
+                PostgresErrorCodes.CharacterNotInRepertoire =>
+                    Problema(400, RespuestasDeError.TituloDatosInvalidos, "El texto contiene caracteres no permitidos."),
+                _ => ErrorInterno(),
+            },
+
+            BadHttpRequestException => Problema(400, RespuestasDeError.TituloDatosInvalidos, "La petición no se pudo leer."),
+            _ => ErrorInterno(),
+        };
+
+        private static ProblemDetails ErrorInterno() =>
+            Problema(500, "Error interno del servidor", "Ocurrió un error inesperado. Inténtelo de nuevo.");
+
+        private static ProblemDetails Problema(int status, string title, string detail) =>
+            new() { Status = status, Title = title, Detail = detail };
+    }
+
+    // ============================================
+    // ERRORES DE VALIDACIÓN AUTOMÁTICA
+    // ============================================
+    // Respuesta cuando el cuerpo o la query no pasan la validación de los
+    // DTOs. Mismo formato que el resto: "detail" trae el primer mensaje y
+    // "errors" el detalle por campo.
+
+    public static class RespuestasDeError
+    {
+        public const string TituloDatosInvalidos = "Datos no válidos";
+        private const string MensajeGenerico = "Valor no válido o con formato incorrecto.";
+
+        public static IActionResult ModeloInvalido(ActionContext context)
+        {
+            var errores = context.ModelState
+                .Where(e => e.Value is { Errors.Count: > 0 })
+                .GroupBy(e => Campo(e.Key))
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.SelectMany(e => e.Value!.Errors).Select(e => Mensaje(e.ErrorMessage)).Distinct().ToArray());
+
+            // Cuando el JSON no se puede leer, MVC añade además un error genérico
+            // sobre el parámetro completo; sobra si ya hay errores por campo.
+            if (errores.Count > 1) errores.Remove("cuerpo");
+
+            var problema = new ValidationProblemDetails(errores)
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = TituloDatosInvalidos,
+                Detail = errores.Values.SelectMany(m => m).FirstOrDefault() ?? MensajeGenerico,
+            };
+
+            return new BadRequestObjectResult(problema) { ContentTypes = { "application/problem+json" } };
+        }
+
+        // "$.fecha" → "fecha"; el error sobre el cuerpo entero → "cuerpo".
+        private static string Campo(string clave)
+        {
+            var limpio = clave.StartsWith("$.") ? clave[2..] : clave;
+            return limpio is "" or "$" or "request" ? "cuerpo" : limpio;
+        }
+
+        // Los mensajes propios están en español; los del framework (en inglés y
+        // con detalles internos) se sustituyen por uno genérico.
+        private static string Mensaje(string mensaje) =>
+            string.IsNullOrWhiteSpace(mensaje) || mensaje.StartsWith("The ") || mensaje.Contains("JSON") ? MensajeGenerico : mensaje;
+    }
+}

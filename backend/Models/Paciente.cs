@@ -11,19 +11,19 @@ namespace HospitalAPI.Models
         public int IdPaciente { get; set; }
 
         [Column("nombre")]
-        public string Nombre { get; set; }
+        public string Nombre { get; set; } = "";
 
         [Column("apellido")]
-        public string Apellido { get; set; }
+        public string Apellido { get; set; } = "";
 
         [Column("fecha_nacimiento", TypeName = "date")]
         public DateTime? FechaNacimiento { get; set; }
 
         [Column("telefono")]
-        public string Telefono { get; set; }
+        public string? Telefono { get; set; }
 
         [Column("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         public List<Cita>? Citas { get; set; }
     }

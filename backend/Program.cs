@@ -2,7 +2,10 @@
 // IMPORTS
 // ============================================
 
+using HospitalAPI.Common;
 using HospitalAPI.Data;
+using HospitalAPI.Services;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -17,7 +20,26 @@ var builder = WebApplication.CreateBuilder(args);
 // ============================================
 
 // 🔹 Agregar soporte para Controllers (API REST)
-builder.Services.AddControllers();
+//    - Los errores de validación salen con los nombres de campo del JSON
+//      (camelCase) y en el mismo formato ProblemDetails que el resto.
+builder.Services
+    .AddControllers(options =>
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = RespuestasDeError.ModeloInvalido);
+
+// 🔹 Errores uniformes: ninguna excepción llega al cliente como traza
+builder.Services.AddExceptionHandler<ManejadorGlobalDeErrores>();
+builder.Services.AddProblemDetails();
+
+// 🔹 Servicios de la aplicación (reglas de negocio)
+builder.Services.AddSingleton<IReloj, RelojClinica>();
+builder.Services.AddScoped<EspecialidadService>();
+builder.Services.AddScoped<DoctorService>();
+builder.Services.AddScoped<PacienteService>();
+builder.Services.AddScoped<CitaService>();
+builder.Services.AddScoped<ConsultaService>();
+builder.Services.AddScoped<PanelService>();
 
 // 🔹 Configurar Swagger (documentación automática de la API)
 builder.Services.AddEndpointsApiExplorer();
@@ -45,7 +67,8 @@ builder.Services.AddCors(options =>
             policy
                 .WithOrigins("http://localhost:5173") // URL de React (Vite)
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .WithExposedHeaders(PaginacionExtensions.CabeceraTotal); // total de la paginación
         });
 });
 
@@ -58,6 +81,9 @@ var app = builder.Build();
 // ============================================
 // CONFIGURACIÓN DEL PIPELINE HTTP
 // ============================================
+
+// 🔹 Manejo global de errores (va primero para cubrir todo el pipeline)
+app.UseExceptionHandler();
 
 // 🔹 Swagger solo en desarrollo (recomendado)
 if (app.Environment.IsDevelopment())
@@ -79,7 +105,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 // 🔹 Health check: confirma que la API llega a la base de datos
-app.MapGet("/api/health", async (ApplicationDbContext db) =>
+app.MapGet("/api/health", async (ApplicationDbContext db, ILogger<Program> logger) =>
 {
     try
     {
@@ -89,9 +115,11 @@ app.MapGet("/api/health", async (ApplicationDbContext db) =>
     }
     catch (Exception ex)
     {
+        // El motivo queda en el log; hacia fuera no se revela nada interno.
+        logger.LogError(ex, "Health check: no se pudo conectar con la base de datos");
         return Results.Problem(
             title: "No se pudo conectar con la base de datos",
-            detail: ex.Message,
+            detail: "La base de datos no responde. Inténtelo de nuevo en unos minutos.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });

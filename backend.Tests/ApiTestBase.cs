@@ -10,10 +10,14 @@ public record DoctorJson(int IdDoctor, string Nombre, string Apellido, int IdEsp
 public record PacienteJson(int IdPaciente, string Nombre, string Apellido, string? FechaNacimiento, string Telefono, string Email);
 public record CitaJson(int IdCita, int IdPaciente, int IdDoctor, string Fecha, string Hora, string Motivo, PacienteJson? Paciente, DoctorJson? Doctor);
 public record ConsultaJson(int IdConsulta, int IdCita, string Diagnostico, string Observaciones);
+public record ProblemaJson(string? Title, int? Status, string? Detail, Dictionary<string, string[]>? Errors);
 
 [Collection(ApiCollection.Name)]
 public abstract class ApiTestBase
 {
+    /// <summary>Fecha pasada: una cita en este día admite consulta.</summary>
+    protected const string FechaPasada = "2025-03-10";
+
     protected readonly ApiFixture Fixture;
     protected readonly HttpClient Client;
 
@@ -24,6 +28,9 @@ public abstract class ApiTestBase
     }
 
     protected static string Unico(string prefijo) => $"{prefijo} {Guid.NewGuid().ToString("N")[..8]}";
+
+    /// <summary>Una fecha futura respecto al día en que corre la prueba.</summary>
+    protected static string FechaFutura(int dias = 30) => DateTime.UtcNow.AddDays(dias).ToString("yyyy-MM-dd");
 
     protected static async Task<T> Leer<T>(HttpResponseMessage respuesta, HttpStatusCode esperado = HttpStatusCode.OK)
     {
@@ -39,12 +46,27 @@ public abstract class ApiTestBase
     }
 
     /// <summary>
-    /// La operación no debe haberse aplicado. Hoy la API responde 500 en estos
-    /// casos; la fase 1 del plan los convierte en 400/404/409 y estas
-    /// comprobaciones se vuelven exactas.
+    /// La respuesta es un error con el formato común de la API: código exacto,
+    /// tipo problem+json, mensaje en "detail" y ninguna traza interna.
     /// </summary>
-    protected static void AssertRechazada(HttpResponseMessage respuesta) =>
-        Assert.False(respuesta.IsSuccessStatusCode, $"La operación debió rechazarse y respondió {(int)respuesta.StatusCode}.");
+    protected static async Task<ProblemaJson> AssertProblema(
+        HttpResponseMessage respuesta, HttpStatusCode esperado, string? detalleContiene = null, string? campo = null)
+    {
+        await AssertEstado(esperado, respuesta);
+        Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
+
+        var cuerpo = await respuesta.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Exception", cuerpo);
+        Assert.DoesNotContain("   at ", cuerpo);
+        Assert.DoesNotContain("Npgsql", cuerpo);
+
+        var problema = (await respuesta.Content.ReadFromJsonAsync<ProblemaJson>())!;
+        Assert.Equal((int)esperado, problema.Status);
+        Assert.False(string.IsNullOrWhiteSpace(problema.Detail), "El error debe traer un mensaje en 'detail'.");
+        if (detalleContiene is not null) Assert.Contains(detalleContiene, problema.Detail);
+        if (campo is not null) Assert.True(problema.Errors?.ContainsKey(campo), $"Faltó el error del campo '{campo}': {cuerpo}");
+        return problema;
+    }
 
     // ---------- constructores de datos ----------
 
@@ -73,7 +95,7 @@ public abstract class ApiTestBase
             }),
             HttpStatusCode.Created);
 
-    protected async Task<CitaJson> CrearCita(int? idPaciente = null, int? idDoctor = null, string fecha = "2026-12-20", string hora = "09:15:00")
+    protected async Task<CitaJson> CrearCita(int? idPaciente = null, int? idDoctor = null, string fecha = FechaPasada, string hora = "09:15:00")
     {
         var paciente = idPaciente ?? (await CrearPaciente()).IdPaciente;
         var doctor = idDoctor ?? (await CrearDoctor()).IdDoctor;

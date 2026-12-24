@@ -12,7 +12,7 @@ namespace HospitalAPI.Models
         public int IdEspecialidad { get; set; }
 
         [Column("nombre")]
-        public string Nombre { get; set; }
+        public string Nombre { get; set; } = "";
 
         // Relación con Doctor (1:N)
         public List<Doctor>? Doctores { get; set; }
