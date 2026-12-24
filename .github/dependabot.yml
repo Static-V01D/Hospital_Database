@@ -6,6 +6,7 @@ updates:
     schedule: { interval: weekly }
     groups:
       menores: { update-types: [minor, patch] }
+      eslint: { patterns: ["eslint", "@eslint/*"], update-types: [major] }
   - package-ecosystem: nuget
     directories: [/backend, /backend.Tests, /tools/Mantenimiento]
     schedule: { interval: weekly }
@@ -18,6 +19,10 @@ updates:
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: weekly }
+    # Cambiar de versión de .NET se hace a mano, junto con el proyecto.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
