@@ -4,7 +4,7 @@
 
 To run the backend, ensure you have the following installed:
 
-- [.NET SDK](https://dotnet.microsoft.com/download) 8.0 (see `Hospital_Database.csproj`)
+- [.NET SDK](https://dotnet.microsoft.com/download) 10.0 (see `Hospital_Database.csproj`)
 - Restore NuGet packages by running `dotnet restore` in the `backend/` directory.
 
 Key NuGet dependencies:

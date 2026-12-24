@@ -127,3 +127,6 @@ static async Task CrearAdmin(NpgsqlConnection conexion, string correo, string no
         throw new InvalidOperationException("No hay ninguna cuenta con ese correo en Supabase Auth. Créela primero en el panel.");
     Console.WriteLine("Listo: la cuenta es administradora. Al entrar se le pedirá configurar el segundo factor.");
 }
+
+// .NET 10 la haría pública y chocaría con la del API en las pruebas.
+internal partial class Program;
