@@ -15,6 +15,7 @@ Variables no secretas en Vercel: `PORT=8080` y, solo durante la transición, `Su
 ## Puesta en marcha (una vez)
 
 1. **Cerrar el registro público.** Supabase → Authentication → Sign In / Providers → desactivar "Allow new users to sign up". En la política de contraseñas, mínimo 12 caracteres.
+   En Authentication → URL Configuration, poner `https://novamed-jet.vercel.app` como Site URL. Es la dirección a la que llevan los correos que se envían desde el panel; de fábrica apunta a `http://localhost:3000`.
 2. **Primera cuenta.** Supabase → Authentication → Users → Add user → Create new user, con "Auto Confirm User".
 3. **Contraseña de `postgres`** en tu equipo (se obtiene o cambia en Supabase → Database → Settings):
 
@@ -43,6 +44,7 @@ Variables no secretas en Vercel: `PORT=8080` y, solo durante la transición, `Su
 La página Usuarios (solo administración) crea la cuenta y muestra un enlace de un solo uso. Envíelo por un medio privado: quien lo abra pone la contraseña. No se envían correos.
 
 - **Olvidó la contraseña:** Usuarios → icono del candado → enviar el enlace nuevo.
+- **La olvidó el único administrador:** Supabase → Authentication → Users → la cuenta → Send password recovery. Requiere el Site URL del paso 1.
 - **Se fue de la clínica:** Usuarios → editar → desmarcar "Cuenta activa". Pierde el acceso en la siguiente petición. Las cuentas no se borran para que la auditoría conserve quién fue.
 - **Un administrador perdió el teléfono:** Supabase → Authentication → Users → la cuenta → eliminar su factor. Al entrar configurará uno nuevo.
 

@@ -133,7 +133,9 @@ export function SetPassword({ link, onDone }) {
     if (!verified) {
       let pending = null
       const ok = await run(async () => {
-        const { error: failure } = await auth.verifyOtp({ token_hash: link.code, type: link.type })
+        const { error: failure } = link.tokens
+          ? await auth.setSession(link.tokens)
+          : await auth.verifyOtp({ token_hash: link.code, type: link.type })
         if (failure) return { error: failure }
         setVerified(true)
         pending = await verifiedFactor()
